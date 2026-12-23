@@ -1,7 +1,7 @@
 import { LogDay, relativeDay } from '../domain/dates';
 import { EnduranceInput, spokenInput } from '../domain/endurance-input';
 import { columnsFor, fieldName, type Field } from '../domain/endurance-text';
-import { isAnInterval, latest, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
+import { latestInterval, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
 import { entriesInScope } from '../domain/recency';
 import { entryRow, type DistanceUnit, type ErgUnit } from '../domain/rows';
 import type { Key } from '../domain/two-stage-number';
@@ -50,7 +50,7 @@ export class LapListModel {
   }
   private seed(): Values | null {
     const { exercise, machine } = this.caption;
-    const last = latest(entriesInScope(exercise, machine), isAnInterval);
+    const last = latestInterval(entriesInScope(exercise, machine));
     return last && valuesOf(last);
   }
 

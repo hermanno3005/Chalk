@@ -44,9 +44,9 @@ export class LocalDB {
     ]);
     return { rows, meta: meta ?? freshMeta };
   }
-  /** All of it or none of it. */
+  /** All of it or none of it. What comes from the account, with its cursor, would only be asked for again. */
   save(rows: StoredRow[], meta?: Meta): Promise<void> {
-    const transaction = this.db.transaction(['rows', 'meta'], 'readwrite', { durability: 'strict' });
+    const transaction = this.db.transaction(['rows', 'meta'], 'readwrite', { durability: meta ? 'relaxed' : 'strict' });
     for (const row of rows) transaction.objectStore('rows').put(row);
     if (meta) transaction.objectStore('meta').put(meta, 'meta');
     return done(transaction);

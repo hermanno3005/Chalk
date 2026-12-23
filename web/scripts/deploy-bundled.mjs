@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
+import { brotliCompressSync, constants } from 'node:zlib';
 
 const out = '.wrangler/bundled', args = process.argv.slice(2);
 const types = {
@@ -36,13 +37,19 @@ files.forEach((file, i) => {
   if (!type) throw new Error(`No content type is known for ${file}.`);
   copyFileSync(`dist/${file}`, `${out}/${i}.asset`);
   imports.push(`import file${i} from './${i}.asset';`);
+  // Squeezed once, as small as it goes, instead of quickly for everyone who asks. A picture already is.
+  const isText = type !== 'image/png';
+  if (isText) {
+    writeFileSync(`${out}/${i}.br.asset`, brotliCompressSync(readFileSync(`dist/${file}`), { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
+    imports.push(`import small${i} from './${i}.br.asset';`);
+  }
   const address = file === 'index.html' ? '/' : `/${file}`;
   const headers = Object.fromEntries([
     ['content-type', type], ['cache-control', 'public, max-age=0, must-revalidate'],
     ['etag', `"${createHash('sha256').update(readFileSync(`dist/${file}`)).digest('hex').slice(0, 32)}"`],
     ...headersOf(address).map(([name, value]) => [name.toLowerCase(), value]),
   ]);
-  entries.push(`  ${JSON.stringify(address)}: { body: file${i}, headers: ${JSON.stringify(headers)} },`);
+  entries.push(`  ${JSON.stringify(address)}: { body: file${i}, ${isText ? `small: small${i}, ` : ''}headers: ${JSON.stringify(headers)} },`);
 });
 writeFileSync(`${out}/index.js`, `${imports.join('\n')}
 import worker from '../../worker/index.ts';
@@ -54,9 +61,13 @@ const ASSETS = {
   async fetch(request) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     // Every address that is no file is the page itself.
-    const path = new URL(request.url).pathname, { body, headers } = Object.hasOwn(files, path) ? files[path] : files['/'];
+    const path = new URL(request.url).pathname, { body, small, headers } = Object.hasOwn(files, path) ? files[path] : files['/'];
     const isKnown = (request.headers.get('if-none-match') ?? '').includes(headers.etag);
-    return new Response(isKnown || request.method === 'HEAD' ? null : body, { status: isKnown ? 304 : 200, headers });
+    if (isKnown || request.method === 'HEAD') return new Response(null, { status: isKnown ? 304 : 200, headers });
+    // Cloudflare rewrites the header itself, and says here what the browser takes.
+    const takes = request.cf?.clientAcceptEncoding ?? request.headers.get('accept-encoding') ?? '';
+    if (!small || !takes.split(',').some(way => way.trim() === 'br')) return new Response(body, { headers });
+    return new Response(small, { headers: { ...headers, 'content-encoding': 'br', vary: 'accept-encoding' }, encodeBody: 'manual' });
   },
 };
 export default { ...worker, fetch: (request, env, context) => worker.fetch(request, { ...env, ASSETS }, context) };

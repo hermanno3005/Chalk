@@ -7,7 +7,7 @@ import { bestAtLeast } from './rep-max-curve';
 import type { DistanceUnit, EntryRow, ErgUnit, GoalFields, Instant, WeightUnit } from './rows';
 import { plural, repsText, weightText } from './text';
 import { hardness, hasIncline, spokenWeight, writeWeight } from './units';
-import { zoneLine } from './zone-line';
+import { pointOf, zoneLine } from './zone-line';
 import type { Zones } from './zones';
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -26,7 +26,7 @@ export function strengthGoal(fields: GoalFields, entries: EntryRow[]): Goal | nu
   const { goalReps: reps, goalWeight: weight, goalSetAt: setAt } = fields;
   if (reps === null || weight === null || setAt === null) return null;
   const current = bestAtLeast(reps, entries);
-  const origin = bestAtLeast(reps, entries.filter(e => e.date < setAt)) ?? 0;
+  const origin = bestAtLeast(reps, entries, setAt) ?? 0;
   const isReached = (current ?? 0) >= weight;
   const span = weight - origin;
   return {
@@ -63,18 +63,14 @@ export function enduranceGoal(
   if (zone === null || duration === null || intensity === null || setAt === null) return null;
   if (hasIncline(unit) && fields.goalIncline === null) return null;
   const incline = hasIncline(unit) ? fields.goalIncline : null;
-  const point = (of: EntryRow[]) => zoneLine(of, zones, unit, zone, incline ?? 0).pointAt(duration)?.intensity ?? null;
-
-  const current = point(entries);
-  let origin = point(entries.filter(e => e.date < setAt));
-  if (origin === null) {
-    // Named before it was ever held: it counts from the first visit on it.
-    const visits = [...new Set(entries.filter(e => e.date >= setAt).map(e => dayStart(e.date)))].sort((a, b) => a - b);
-    for (const visit of visits) {
-      const end = nextDay(visit);
-      origin = point(entries.filter(e => e.date < end));
-      if (origin !== null) break;
-    }
+  const line = zoneLine(entries, zones, unit, zone, incline ?? 0);
+  const current = line.pointAt(duration)?.intensity ?? null;
+  let origin: number | null = null;
+  if (current !== null) {
+    const held = line.entriesAt(duration), first = held[held.length - 1].date;
+    // Named before it was ever held, it counts from the first visit on it.
+    const end = first < setAt ? setAt : nextDay(dayStart(first));
+    origin = pointOf(held.filter(e => e.date < end), unit).intensity;
   }
   const gap = current === null ? null : Math.max(0, hardness(unit, intensity) - hardness(unit, current));
   let progress = 0;

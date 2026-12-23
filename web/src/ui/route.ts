@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useLayoutEffect } from 'preact/hooks';
 import { dismissAll } from './overlay';
 import { useRerender } from './session';
 
@@ -43,7 +43,8 @@ export function goHome() {
 /** The exercise or erg the address names, or `null` for the library. */
 export function useRoute(): string | null {
   const rerender = useRerender();
-  useEffect(() => {
+  // Before anything it leads to can send you elsewhere.
+  useLayoutEffect(() => {
     listeners.add(rerender);
     return () => { listeners.delete(rerender); };
   }, []);

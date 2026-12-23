@@ -1,5 +1,5 @@
-import type { EntryRow } from './rows';
-import { isALift } from './graph';
+import type { EntryRow, Instant } from './rows';
+import { isALift, perList } from './graph';
 
 export const lastRep = 12;
 export const repRange = Array.from({ length: lastRep }, (_, i) => i + 1);
@@ -17,7 +17,7 @@ export interface RepMaxCurve {
   ghost: Map<number, number>;
 }
 
-export function repMaxCurve(entries: EntryRow[]): RepMaxCurve {
+export const repMaxCurve = perList((entries: readonly EntryRow[]): RepMaxCurve => {
   const heaviest = new Map<number, number>(), reached = new Map<number, number>();
   let estimate = 0, entryCount = 0;
   for (const entry of entries) {
@@ -40,13 +40,14 @@ export function repMaxCurve(entries: EntryRow[]): RepMaxCurve {
   }
   const ghost = new Map(estimate > 0 ? repRange.map(n => [n, estimate / epley(n)]) : []);
   return { best, entriesBehind, entryCount, ghost };
-}
+});
 
 export const entriesAtLeast = <E extends EntryRow>(reps: number, entries: E[]) =>
   entries.filter(e => isALift(e) && e.reps >= reps);
 
-export function bestAtLeast(reps: number, entries: EntryRow[]): number | null {
+/** Of the entries from before a moment, when one is given. */
+export function bestAtLeast(reps: number, entries: EntryRow[], before: Instant = Infinity): number | null {
   let best: number | null = null;
-  for (const entry of entriesAtLeast(reps, entries)) best = Math.max(best ?? 0, entry.weight);
+  for (const e of entries) if (e.reps >= reps && e.date < before && isALift(e)) best = Math.max(best ?? 0, e.weight);
   return best;
 }

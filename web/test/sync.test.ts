@@ -157,6 +157,32 @@ describe('syncing', () => {
     const response = await post('/api/sync', { account: 'one', cursor: 0, changes: [] }, await account('two'));
     expect(response.status).toBe(409);
   });
+  it('asks the database once, and lets nothing through that the session doesn’t open', async () => {
+    const row = { collection: 'group', id: 'x', data: { name: 'Mine' }, changedAt: 1 };
+    const push = (account: string, headers: Record<string, string>) => post('/api/sync', { account, cursor: 0, changes: [row] }, headers);
+    const one = await account('one'), two = await account('two'), gone = await account('three', -1);
+    await push('one', one);
+    const whole = env, { DB } = env;
+    let trips = 0;
+    type Counted = { real: D1PreparedStatement; bind: (...values: unknown[]) => Counted };
+    const counted = (real: D1PreparedStatement): Counted => ({
+      real, bind: (...values: unknown[]) => counted(real.bind(...values)),
+      ...Object.fromEntries((['first', 'run', 'all'] as const).map(name => [name, () => { trips++; return real[name](); }])),
+    });
+    env = { ...env, DB: {
+      prepare: (sql: string) => counted(DB.prepare(sql)),
+      batch: (of: Counted[]) => { trips++; return DB.batch(of.map(s => s.real)); },
+    } as never };
+    expect((await push('one', one)).status).toBe(200);
+    env = whole;
+    expect(trips).toBe(1);
+    const held = async () => (await env.DB.batch([
+      env.DB.prepare('SELECT * FROM record ORDER BY account_id'), env.DB.prepare('SELECT * FROM account ORDER BY id'),
+    ])).map(r => r.results);
+    const before = await held();
+    expect([(await push('one', two)).status, (await push('three', gone)).status, (await push('one', {})).status]).toEqual([409, 401, 401]);
+    expect(await held()).toEqual(before);
+  });
 });
 
 describe('the door', () => {

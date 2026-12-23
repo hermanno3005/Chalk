@@ -1,4 +1,4 @@
-import { cleaned, isAnInterval, isErg, isGymBound, latest, type Exercise, type Gym, type Machine } from '../domain/graph';
+import { cleaned, isErg, isGymBound, type Exercise, type Gym } from '../domain/graph';
 import { goalFieldsOf, goalOn, machineGoals, type Scope } from '../domain/goals';
 import { modelMatch } from '../domain/name-match';
 import { machineRow, noGoal, type DistanceUnit, type GoalFields } from '../domain/rows';
@@ -122,6 +122,3 @@ export class KindChange {
   }
 }
 
-/** The machine a resumed log opens on: where the exercise was last logged. */
-export const lastMachine = (exercise: Exercise, counts = isAnInterval): Machine | null =>
-  latest(exercise.entries, counts)?.machine ?? null;

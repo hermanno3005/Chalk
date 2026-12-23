@@ -1,7 +1,7 @@
-import { buildGraph, type Graph, type Gym } from '../domain/graph';
+import { buildGraph, takeEntries, type Graph, type Gym } from '../domain/graph';
 import {
   collections, entryRow, exerciseRow, machineRow,
-  type Collection, type DistanceUnit, type EntryRow, type ExerciseRow, type Half, type MachineRow, type Rows,
+  type Collection, type DistanceUnit, type EntryRow, type Half, type Rows,
   type SettingID, type WeightUnit,
 } from '../domain/rows';
 import { zonesFrom, type Zones } from '../domain/zones';
@@ -18,11 +18,16 @@ export interface Write {
 }
 
 const keyOf = (row: { collection: Collection; id: string }) => `${row.collection}/${row.id}`;
-const fillers: Partial<Record<Collection, (row: never) => object>> = {
-  exercise: (row: ExerciseRow) => exerciseRow(row),
-  machine: (row: MachineRow) => machineRow(row),
-  entry: (row: EntryRow) => entryRow(row),
+/** What a row written before a field existed holds there. */
+const blanks: Partial<Record<Collection, object>> = {
+  exercise: exerciseRow({ id: '' }), machine: machineRow({ id: '', exerciseId: '' }), entry: entryRow({ id: '', exerciseId: '', date: 0 }),
 };
+function filled(collection: Collection, data: object): object {
+  const blank = blanks[collection];
+  for (const field in blank) if (!(field in data)) return { ...blank, ...data };
+  return data;
+}
+const saysTheSame = (a: StoredRow, b: StoredRow) => a.data === b.data || JSON.stringify(a.data) === JSON.stringify(b.data);
 
 /**
  * The record, held in memory, kept on the device, and synced by `Sync`. A write shows at once and
@@ -30,6 +35,8 @@ const fillers: Partial<Record<Collection, (row: never) => object>> = {
  */
 export class Store {
   private rows = new Map<string, StoredRow>();
+  /** Those of them the account hasn't taken yet. */
+  private waiting = new Map<string, StoredRow>();
   private tables = emptyTables();
   private meta: Meta = freshMeta;
   private joined: Graph | null = null;
@@ -37,6 +44,8 @@ export class Store {
   private saving: Promise<unknown> = Promise.resolve();
   /** Tells the other tabs. */
   private readonly channel: BroadcastChannel;
+  /** Counts the changes to what the record says, `today` among it. */
+  revision = 0;
   /** Set when this device refused to keep a change. */
   failure: string | null = null;
   /** Called after a change made here, so it can be synced. */
@@ -134,16 +143,26 @@ export class Store {
   }
 
   private take(rows: StoredRow[], meta = this.meta) {
+    const isRead = ({ accountID, cursor }: Meta) => `${accountID} ${cursor !== null}`;
+    let isNews = isRead(meta) !== isRead(this.meta), onlyEntries = true;
     this.meta = meta;
+    const entries: { id: string; row: EntryRow | null }[] = [];
     for (const row of rows) {
-      this.rows.set(keyOf(row), row);
+      const key = keyOf(row), held = this.rows.get(key);
+      this.rows.set(key, row);
+      if (row.pending) this.waiting.set(key, row); else this.waiting.delete(key);
       const table = this.tables[row.collection] as Map<string, unknown> | undefined;
-      if (!table) continue;
-      const fill = fillers[row.collection] as ((data: object) => object) | undefined;
-      if (row.data) table.set(row.id, fill ? fill(row.data) : row.data);
-      else table.delete(row.id);
+      // That the account has taken a row changes nothing about what the record says.
+      if (!table || (held && saysTheSame(held, row))) continue;
+      isNews = true;
+      const data = row.data && filled(row.collection, row.data);
+      if (data) table.set(row.id, data); else table.delete(row.id);
+      if (row.collection === 'entry') entries.push({ id: row.id, row: data as EntryRow | null });
+      else if (row.collection !== 'setting') onlyEntries = false;
     }
-    this.joined = null;
+    if (!isNews) return;
+    if (this.joined && !(onlyEntries && takeEntries(this.joined, entries))) this.joined = null;
+    this.revision++;
     this.changed();
   }
   private keep(rows: StoredRow[], meta?: Meta) {
@@ -157,6 +176,8 @@ export class Store {
     return saved;
   }
   private changed() { for (const listener of [...this.listeners]) listener(); }
+  /** Another day has begun, so what was done today was done yesterday. */
+  newDay() { this.revision++; this.changed(); }
   /** Resolves once everything written so far is on the device. */
   async settled() { await this.saving; }
   clearFailure() { this.failure = null; this.changed(); }
@@ -166,15 +187,11 @@ export class Store {
   get accountID() { return this.meta.accountID; }
   /** How far into the account's changes this device has read; `null` before the first time. */
   get cursor() { return this.meta.cursor; }
-  get pendingCount() {
-    let count = 0;
-    for (const row of this.rows.values()) if (row.pending) count++;
-    return count;
-  }
+  get pendingCount() { return this.waiting.size; }
   pending(limit: number): StoredRow[] {
-    const waiting: StoredRow[] = [];
-    for (const row of this.rows.values()) if (row.pending && waiting.push(row) === limit) break;
-    return waiting;
+    const rows: StoredRow[] = [];
+    for (const row of this.waiting.values()) if (rows.push(row) === limit) break;
+    return rows;
   }
   /** Takes the account's answer: `sent` has arrived there, `received` is what it holds that is new here. */
   async receive(sent: StoredRow[], received: Omit<StoredRow, 'pending'>[], cursor: number) {
@@ -187,8 +204,11 @@ export class Store {
     for (const row of received) {
       const key = keyOf(row);
       const mine = rows.get(key) ?? this.rows.get(key);
+      // What was just sent comes back as well.
+      if (mine && !mine.pending && mine.changedAt === row.changedAt && saysTheSame(mine, { ...row, pending: false })) continue;
       if (!mine?.pending || mine.changedAt <= row.changedAt) rows.set(key, { ...row, pending: false });
     }
+    if (!rows.size && cursor === this.meta.cursor) return;
     const meta = { ...this.meta, cursor };
     this.take([...rows.values()], meta);
     await this.keep([...rows.values()], meta);
@@ -202,9 +222,13 @@ export class Store {
   /** Empties this device, for signing out or for another account. */
   async reset(accountID: string | null) {
     this.rows.clear();
+    this.waiting.clear();
     this.tables = emptyTables();
+    this.joined = null;
+    this.revision++;
+    this.meta = { accountID, cursor: null };
     this.prefs.removeItem('chalk.currentGym');
-    this.take([], { accountID, cursor: null });
+    this.changed();
     await this.settled();
     await this.db.reset(this.meta);
     this.channel.postMessage('reset');

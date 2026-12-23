@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { dayField, now } from './domain/dates';
 import { LocalDB } from './store/db';
 import { Store } from './store/store';
 import { Sync } from './store/sync';
@@ -16,6 +17,13 @@ try {
   open({ store, sync });
   render(<App />, root);
   sync.start();
+  let today = dayField(now());
+  const lookAtTheDay = () => {
+    if (today === (today = dayField(now()))) return;
+    store.newDay();
+  };
+  document.addEventListener('visibilitychange', lookAtTheDay);
+  setInterval(lookAtTheDay, 60_000);
   settled = () => store.settled();
   // Asks the browser not to clear the record when space runs short.
   void navigator.storage?.persist?.();
@@ -27,10 +35,14 @@ if (import.meta.env.PROD) keepUpToDate(settled);
 
 // The part of the page the keyboard leaves free, which sheets stay in.
 const viewport = window.visualViewport;
+let fitted = '';
 const fit = () => {
   if (!viewport || viewport.scale > 1.01) return;
-  document.documentElement.style.setProperty('--free-height', `${viewport.height}px`);
-  document.documentElement.style.setProperty('--free-top', `${viewport.offsetTop}px`);
+  const { height, offsetTop } = viewport, now = `${height} ${offsetTop}`;
+  if (now === fitted) return;
+  fitted = now;
+  document.documentElement.style.setProperty('--free-height', `${height}px`);
+  document.documentElement.style.setProperty('--free-top', `${offsetTop}px`);
 };
 viewport?.addEventListener('resize', fit);
 viewport?.addEventListener('scroll', fit);
