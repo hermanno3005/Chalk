@@ -12,7 +12,7 @@ Every change reaches `main` through a PR, so cut the branch before the first edi
 git fetch origin && git switch -c task/<slug> origin/main
 ```
 
-`<slug>` is the issue's slug, one branch per issue (`task/log-sheet`, `task/machine-hints`). Work with no issue behind it takes a short slug naming the change (`task/app-icon`). `scripts/check` passes before the PR opens; CI runs it again on the PR.
+`<slug>` is the issue's slug, one branch per issue (`task/log-sheet`, `task/machine-hints`). Work with no issue behind it takes a short slug naming the change (`task/app-icon`). `npm run build` and `npm test` pass in `web/` before the PR opens; CI runs them again on the PR.
 
 ## Merged branches are deleted
 

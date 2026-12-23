@@ -41,5 +41,5 @@ Cloudflare already hosts Hermann's site, so there is no new provider.
   history moves over.
 - **Gone with the platform**: Siri, Spotlight, Shortcuts, rep-max cards, haptics and audio
   graphs.
-- **The Swift app is archived, never deleted**, once the move is complete. Until then it stays in
-  `Chalk/`, unchanged, and is the reference the web app is checked against.
+- **The Swift app is archived, never deleted.** It was moved to `archive/ios/` on 2026-12-23, unchanged, once
+  its numbers and the web app's had been found to agree. CI no longer builds it.

@@ -10,7 +10,7 @@ import {
 import { days, Fixture } from './fixture';
 
 const frozen = (version: number) =>
-  readFileSync(new URL(`../../Chalk/ChalkTests/Fixtures/Chalk-backup-${version}.json`, import.meta.url), 'utf8');
+  readFileSync(new URL(`./fixtures/Chalk-backup-${version}.json`, import.meta.url), 'utf8');
 const twelfthOfMarch = fromMillis(Date.UTC(2026, 2, 12, 12));
 
 /** Another library, to restore over: 3 entries, zones, kilograms and kilometres. */
