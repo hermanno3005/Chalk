@@ -47,6 +47,9 @@ Den Code im Passwortmanager ablegen und dann hier eintragen, wenn danach gefragt
 npx wrangler secret put SETUP_CODE
 ```
 
+Oder ohne Terminal: im Cloudflare-Dashboard unter **Workers & Pages → chalk → Settings → Variables and Secrets**
+mit **Add** ein **Secret** namens `SETUP_CODE` anlegen und mit **Deploy** übernehmen.
+
 Er muss mindestens 16 Zeichen haben. Du brauchst ihn nur noch, wenn du einmal keinen Passkey mehr hast.
 
 ## 4. Auf dem iPhone einrichten
@@ -77,6 +80,17 @@ npm run deploy
 ```
 
 Offene Geräte laden die neue Version im Hintergrund und zeigen sie beim nächsten Öffnen.
+
+### Aus einer Claude-Sitzung
+
+In einer Cloud-Sitzung mit gespeichertem Cloudflare-Token geht der normale Weg nicht, weil der Upload der
+Seitendateien einen eigenen Schlüssel braucht, den der Token dort überschreibt. Dafür gibt es:
+
+```bash
+npm run deploy:bundled
+```
+
+Das packt die Seitendateien mit in den Worker. Beide Wege dürfen sich abwechseln.
 
 ### Automatisch von GitHub
 

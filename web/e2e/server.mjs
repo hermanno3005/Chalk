@@ -17,8 +17,10 @@ export async function serve(port = 8799) {
   const migrated = spawnSync(wrangler, ['d1', 'migrations', 'apply', 'chalk', '--local', '--persist-to', state], { env, encoding: 'utf8' });
   if (migrated.status !== 0) throw new Error(migrated.stdout + migrated.stderr);
   const origin = `http://localhost:${port}`;
-  const server = spawn(wrangler, [
-    'dev', '--port', String(port), '--host', `localhost:${port}`, '--persist-to', state, '--var', `SETUP_CODE:${setupCode}`, '--show-interactive-dev-session=false',
+  // BUNDLED=1 runs it as `npm run deploy:bundled` puts it online.
+  const [command, ...first] = process.env.BUNDLED ? ['node', 'scripts/deploy-bundled.mjs', '--dev'] : [wrangler, 'dev'];
+  const server = spawn(command, [
+    ...first, '--port', String(port), '--host', `localhost:${port}`, '--persist-to', state, '--var', `SETUP_CODE:${setupCode}`, '--show-interactive-dev-session=false',
   ], { env, detached: true });
   let log = '';
   server.stdout.on('data', d => { log += d; });
