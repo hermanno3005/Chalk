@@ -2,7 +2,9 @@
 
 ## Build and test
 
-`scripts/check` builds the app and runs the tests; extra arguments such as `-only-testing:…` pass through to `xcodebuild`. CI runs the same script on every PR.
+Chalk is the web app in `web/` (ADR-0011). There, `npm run build` type-checks and builds it, `npm test` runs the tests, and `npm run e2e` drives the built app in Chromium with a passkey, which needs Playwright. CI runs the first two on every PR. `docs/web-veroeffentlichen.md` is how it goes live.
+
+`Chalk/` is the iPhone app the web app replaces. Leave it unchanged: it is the reference until the move is complete, and is archived then, never deleted. `scripts/check` builds it and runs the tests; extra arguments such as `-only-testing:…` pass through to `xcodebuild`. CI runs the same script on every PR.
 
 ## Agent skills
 

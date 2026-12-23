@@ -22,7 +22,12 @@ export class Sync {
   start() {
     addEventListener('online', () => void this.now());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.now(); });
-    setInterval(() => { if (!document.hidden) void this.now(); }, 60_000);
+    // A phone doesn't always say that it is back online, so with something waiting it is tried more often.
+    let ticks = 0;
+    setInterval(() => {
+      const isDue = ++ticks % 6 === 0 || this.state === 'offline' || this.state === 'failed';
+      if (isDue && !document.hidden) void this.now();
+    }, 10_000);
     void this.now();
   }
   subscribe(listener: () => void): () => void {

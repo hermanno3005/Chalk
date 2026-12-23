@@ -1,5 +1,10 @@
 # Chalk v1 — build specification
 
+> **Chalk is now a web app** ([ADR-0011](docs/adr/0011-chalk-is-a-web-app-on-cloudflare.md)), in `web/`. Its
+> words, derivations, screens and look are still the ones specified here. What no longer holds is the platform:
+> *One device. No backend, no accounts* in §1, the App Store posture of §15, SwiftData, Siri, Spotlight,
+> Shortcuts, rep-max cards, haptics and audio graphs.
+
 This is the build-ready spec. It is the output of [the wayfinding map](https://github.com/hermanno3005/Chalk/issues/1)
 and every decision ticket under it; each section names the ticket it came from so the reasoning
 is one click away. **The reasoning is not repeated here — the decisions are.**

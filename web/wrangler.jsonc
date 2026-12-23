@@ -15,7 +15,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // No id: the first deploy makes the database, and later ones find it by name.
+  // No id: the first deploy makes the database, and later ones find it by name. That is why
+  // `npm run deploy` migrates after deploying, so a migration must leave the version before it working.
   "d1_databases": [{ "binding": "DB", "database_name": "chalk", "migrations_dir": "migrations" }],
   "observability": { "enabled": true }
 }

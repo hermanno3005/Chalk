@@ -13,7 +13,9 @@ export interface StoredRow {
 export interface Meta { accountID: string | null; cursor: number | null }
 export const freshMeta: Meta = { accountID: null, cursor: null };
 
+/** Committed at once rather than when the page gets round to it, so closing Chalk right after a set can't lose it. */
 const done = (transaction: IDBTransaction) => new Promise<void>((resolve, reject) => {
+  transaction.commit();
   transaction.oncomplete = () => resolve();
   transaction.onabort = transaction.onerror = () => reject(transaction.error);
 });
