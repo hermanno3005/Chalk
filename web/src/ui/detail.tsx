@@ -96,11 +96,7 @@ function ExerciseDetail({ store, exercise }: { store: Store; exercise: Exercise 
       ) : (
         <>
           <Head name={exercise.name} />
-          <Nothing
-            detail={isGymBound(exercise) && !machine
-              ? 'Its numbers are kept per machine. Log a lift and name the one you are at.' : 'Log a lift and your curve starts here.'}
-            hint={machineHint(exercise, machine, weightUnit)}
-          />
+          <Nothing hint={machineHint(exercise, machine, weightUnit)} />
           {goalButton}
         </>
       )}
@@ -138,7 +134,7 @@ function ErgDetail({ store, erg }: { store: Store; erg: Exercise }) {
       {reading.isEmpty ? (
         <>
           <Head name={erg.name} />
-          <Nothing detail="Log a block and what you held in each zone starts here." hint={ergHint(erg, machine, zones, distanceUnit)} />
+          <Nothing hint={ergHint(erg, machine, zones, distanceUnit)} />
           {goalButton}
         </>
       ) : selection ? (
@@ -284,10 +280,9 @@ function Fact({ label, spokenLabel = label, value, spokenValue = value, onPress 
   );
   return onPress ? <button type="button" class="fact" onClick={onPress}>{content}</button> : <p class="fact">{content}</p>;
 }
-function Nothing({ detail, hint }: { detail: string; hint: Hint | null }) {
+function Nothing({ hint }: { hint: Hint | null }) {
   return (
     <Words title="Nothing logged yet.">
-      <p>{detail}</p>
       {hint && <p class="hint" aria-label={spokenEmptyStateLine(hint)}>{emptyStateLine(hint)}</p>}
     </Words>
   );
@@ -298,7 +293,7 @@ function Nothing({ detail, hint }: { detail: string; hint: Hint | null }) {
 function askForUnit(store: Store, erg: Exercise) {
   const { distanceUnit } = store;
   alert({
-    title: 'Change unit', message: `Now ${pickerTitle(erg.unit!, distanceUnit)}. The unit locks once you log on this erg.`,
+    title: 'Change unit', message: `Now ${pickerTitle(erg.unit!, distanceUnit)}`,
     buttons: [
       ...ergUnits.filter(unit => unit !== erg.unit).map(unit => ({
         label: pickerTitle(unit, distanceUnit),

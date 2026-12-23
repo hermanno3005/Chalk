@@ -133,7 +133,7 @@ export function nameMachine(match: (name: string | null) => ModelMatch | null, o
     });
   };
   alert({
-    title: 'Name this machine', message: 'Optional — you can leave it unnamed.', field: { placeholder: 'Optional' },
+    title: 'Name this machine', field: { placeholder: 'Optional' },
     buttons: [{ label: 'Add', onPress: named }, { label: 'Skip', onPress: () => onName(null) }],
   });
 }

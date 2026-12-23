@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { cleaned } from '../domain/graph';
 import type { ErgUnit, Half, Kind } from '../domain/rows';
 import { plural } from '../domain/text';
-import { ergUnits, pickerTitle, writeWeight } from '../domain/units';
+import { ergUnits, pickerTitle } from '../domain/units';
 import { createGym, nearGym, pickableGyms } from '../models/gyms';
 import {
   canCreateErg, createErg, createExercise, createGroup, deleteGroup, groupsOf, moveGroup, renameGroup, ungrouped, type NewErg,
@@ -27,7 +27,6 @@ function CreateExerciseSheet({ name: seed }: { name: string }) {
   const [gymID, setGym] = useState<string | null>(store.currentGym?.id ?? null);
   const [manufacturer, setManufacturer] = useState('');
   const gyms = pickableGyms(store), gym = gyms.find(g => g.id === gymID) ?? null;
-  const sixty = writeWeight(60, store.weightUnit);
   return (
     <Sheet
       title="New exercise" isShort leading={<CancelButton />}
@@ -38,15 +37,11 @@ function CreateExerciseSheet({ name: seed }: { name: string }) {
           <NameField placeholder="Exercise name" value={name} isFocused={!seed} onInput={setName} />
           <PickerRow label="Group" options={groupOptions('strength', store)} value={groupId} onPick={setGroup} />
         </Section>
-        <Section footer={kind === 'gymBound'
-          ? 'Does the load transfer between gyms? No — the weight means something different at each gym, so its numbers are kept per machine.'
-          : `Does the load transfer between gyms? Yes — ${sixty} is ${sixty} wherever you lift it, so its numbers are kept together.`}>
+        <Section>
           <KindPicker names={['Free weight', 'Gym machine']} kind={kind} onPick={setKind} />
         </Section>
         {kind === 'gymBound' && (
-          <Section footer={gym
-            ? 'What is written on the stack — Hammer Strength, Technogym. One gym can hold several of these and their numbers stay separate.'
-            : 'Its numbers are kept per machine, so pick the gym you use it at — or leave this and the first entry you log will make the machine.'}>
+          <Section>
             <PickerRow
               label="Gym" options={[{ value: null, label: 'None' }, ...gyms.map(g => ({ value: g.id as string | null, label: g.name }))]}
               value={gym?.id ?? null} onPick={setGym}
@@ -73,14 +68,13 @@ function CreateErgSheet({ name }: { name: string }) {
           <NameField placeholder="Erg name" value={draft.name} isFocused={!name} onInput={name => change({ name })} />
           <PickerRow label="Group" options={groupOptions('endurance', store)} value={draft.groupId} onPick={groupId => change({ groupId })} />
         </Section>
-        <Section footer="What the console shows, and what you set. It cannot change once you have logged on this erg.">
+        <Section>
           <PickerRow<ErgUnit | null>
             label="Unit" value={draft.unit} onPick={unit => change({ unit })}
             options={[{ value: null, label: 'Choose' }, ...ergUnits.map(u => ({ value: u, label: pickerTitle(u, store.distanceUnit) }))]}
           />
         </Section>
-        <Section footer={`Does the same number mean the same thing on every one of these machines, anywhere? ${draft.kind === 'gymBound'
-          ? 'No — so its numbers are kept per machine.' : 'Yes — so its numbers are kept together, at every gym.'}`}>
+        <Section>
           <KindPicker names={['Transferable', 'Gym-bound']} kind={draft.kind} onPick={kind => change({ kind })} />
         </Section>
       </div>
@@ -138,10 +132,7 @@ export function EditGroupsSheet() {
   return (
     <Sheet title="Groups" trailing={<DoneButton />}>
       <div class="form">
-        <Section
-          title="Groups"
-          footer="Drag to reorder — this is the order the sections appear in. Tap to rename. Deleting a group keeps its exercises and moves them to Ungrouped."
-        >
+        <Section title="Groups">
           {groups.map((group, i) => (
             <div key={group.id} class={`row group-row ${drag?.from === i ? 'in-hand' : ''}`} style={{ transform: drag ? `translateY(${shift(i)}px)` : '' }}>
               <button

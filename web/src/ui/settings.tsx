@@ -42,10 +42,7 @@ export function SettingsSheet() {
       }} />}
     >
       <div class="form">
-        <Section
-          title="Heart-rate zones"
-          footer={<span aria-label="The lowest heart rate of each zone, in whole beats per minute, from your watch or a lactate test. Each is between 40 and 230 and higher than the one before. Zone 5 has no ceiling.">The lowest heart rate of each zone, in whole bpm, from your watch or a lactate test. Each is between 40 and 230 and higher than the one before. Z5 has no ceiling.</span>}
-        >
+        <Section title="Heart-rate zones">
           <p class="row labeled" aria-label={`Zone 1, below ${bounds[0] ? spokenHeartRate(Number(bounds[0])) : 'zone 2'}`}>
             <span>Z1</span><span class="quiet">below {bounds[0] ? `${bounds[0]} bpm` : 'Z2'}</span>
           </p>
@@ -70,10 +67,7 @@ export function SettingsSheet() {
           <PickerRow label="Weights" options={weightOptions} value={store.weightUnit} onPick={to => change({ of: 'weights', to })} />
           <PickerRow label="Distances" options={distanceOptions} value={store.distanceUnit} onPick={to => change({ of: 'distances', to })} />
         </Section>
-        <Section
-          title="Backup"
-          footer="One file holding every entry, exercise, erg, gym, machine and goal, and your zones. Restoring one replaces everything Chalk holds, on every device."
-        >
+        <Section title="Backup">
           <button type="button" class="row action" onClick={() => void saveBackup()}><Icon name="share" />Make a backup</button>
           <button type="button" class="row action" onClick={pickBackup}><Icon name="restore" />Restore from a backup…</button>
           <OpensRow label="Nightly backups" onOpen={() => present(<KeptBackupsSheet />)} />
@@ -116,10 +110,7 @@ function AccountSection() {
     buttons: [cancelButton, { label: 'Sign Out', role: 'destructive', onPress: () => void leave() }],
   });
   return (
-    <Section
-      title="Account"
-      footer={problem ?? 'Everything you log is kept on this device at once and synced to your account when there is a connection.'}
-    >
+    <Section title="Account" footer={problem && <span role="alert">{problem}</span>}>
       <button type="button" class="row labeled" onClick={() => void sync.now()}>
         <span>Sync</span>
         <span class="quiet" role="status">{saidOf[sync.state]}{waiting > 0 && ` · ${plural(waiting, 'change')} waiting`}</span>

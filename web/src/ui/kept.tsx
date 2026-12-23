@@ -48,8 +48,8 @@ export function KeptBackupsSheet() {
   return (
     <Answered title="Nightly backups" answer={answer} problem={problem}>
       {backups => (
-        <Section footer="Your account keeps the last 30, one for each night after a change, and one from before each restore. They are kept with your record, so keep a file of your own now and then too.">
-          {!backups.length && <p class="row quiet">None yet. The first is made tonight.</p>}
+        <Section>
+          {!backups.length && <p class="row quiet">None yet</p>}
           {backups.map(({ madeAt, entries }) => {
             const at = fromMillis(madeAt), when = `${capitalised(relativeDay(at))} · ${timeOfDay(at)}`;
             return (
@@ -75,7 +75,7 @@ export function DevicesSheet() {
     <Answered title="Devices" answer={answer} problem={problem}>
       {all => (
         <>
-          <Section footer="Everywhere you are signed in. Touch one to sign it out.">
+          <Section>
             {all.map(({ id, name, seenAt, isThis }) => {
               const said = name ?? 'Signed in before devices had names';
               return isThis
@@ -120,7 +120,7 @@ export function ReaderSheet() {
     <Answered title="Access for Claude" answer={answer} problem={problem}>
       {current => (
         <>
-          <Section footer="A private link that lets Claude read your training, so you can ask about it. It can't change anything. Whoever has the link can read everything you logged, so treat it like a password.">
+          <Section>
             {current ? (
               <p class="row labeled"><span>On</span><span class="quiet">{`since ${shortDate(fromMillis(current.createdAt))} · ${lastUsed(current.seenAt)}`}</span></p>
             ) : (
@@ -128,7 +128,7 @@ export function ReaderSheet() {
             )}
           </Section>
           {link && (
-            <Section title="Your link" footer="It is shown only now. On claude.ai, open Settings, then Connectors, add a custom connector and paste it as the address.">
+            <Section title="Your link, shown once">
               <p class="row link">{link}</p>
               <button type="button" class="row action" onClick={() => void copy()}><Icon name="share" />Copy link</button>
             </Section>

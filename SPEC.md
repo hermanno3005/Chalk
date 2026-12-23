@@ -14,6 +14,9 @@
 >   ([ADR-0012](docs/adr/0012-chalk-keeps-nightly-backups.md)). This replaces *no automatic backup* in §15.1.
 > - **Devices** and **Access for Claude**, under *Account* in Settings
 >   ([ADR-0013](docs/adr/0013-an-assistant-reads-through-a-secret-link.md)).
+> - **No explanations.** Screens carry labels, values, warnings and errors, but no sentence that says how something
+>   works. This replaces every section footer and empty-state line named below, §7.3's and §13's one-line tests
+>   included. Questions asked before something is lost or rewritten still say what it costs.
 > - **Darker greys** than §15.4's prototype, so every grey word reaches 4.5:1. The goal's orange is unchanged.
 
 This is the build-ready spec. It is the output of [the wayfinding map](https://github.com/hermanno3005/Chalk/issues/1)
