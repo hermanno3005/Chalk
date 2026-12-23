@@ -591,6 +591,13 @@ try {
     }
   });
 
+  if (process.env.BUNDLED) await test('the files arrive as they were squeezed, and whole for who takes them otherwise', async () => {
+    for (const [ways, vary] of [['gzip, br', 'accept-encoding'], ['identity', null]]) {
+      const response = await fetch(server.origin, { headers: { 'accept-encoding': ways } });
+      assert.equal(response.headers.get('vary'), vary);
+      assert.equal(await response.text(), readFileSync('dist/index.html', 'utf8'));
+    }
+  });
   await test('an exercise is deleted, and its address leads home', async () => {
     const { page, button } = mine;
     await button(/^Overhead Press, /).click();

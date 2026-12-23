@@ -66,7 +66,7 @@ const ASSETS = {
     if (isKnown || request.method === 'HEAD') return new Response(null, { status: isKnown ? 304 : 200, headers });
     // Cloudflare rewrites the header itself, and says here what the browser takes.
     const takes = request.cf?.clientAcceptEncoding ?? request.headers.get('accept-encoding') ?? '';
-    if (!small || !/\bbr\b/.test(takes)) return new Response(body, { headers });
+    if (!small || !takes.split(',').some(way => way.trim() === 'br')) return new Response(body, { headers });
     return new Response(small, { headers: { ...headers, 'content-encoding': 'br', vary: 'accept-encoding' }, encodeBody: 'manual' });
   },
 };
