@@ -7,14 +7,14 @@ import { Segmented } from './form';
 import { pickBackup } from './restore';
 import { theStore, useSync } from './session';
 
-function Welcome({ title, detail, spokenDetail, children, foot }: {
-  title: string; detail: string; spokenDetail?: string; children?: ComponentChildren; foot?: ComponentChildren;
+function Welcome({ title, detail, children, foot }: {
+  title: string; detail?: string; children?: ComponentChildren; foot?: ComponentChildren;
 }) {
   return (
     <div class="welcome">
       <div class="welcome-middle">
         <h1>{title}</h1>
-        <p aria-label={spokenDetail}>{detail}</p>
+        {detail && <p>{detail}</p>}
         {children}
       </div>
       {foot}
@@ -54,8 +54,6 @@ export function SignInScreen() {
     <main class="screen">
       <Welcome
         title="Chalk"
-        detail={isFirst ? 'Type the setup code you chose on Cloudflare. It makes a passkey on this device, and from then on that is all you need.'
-          : 'Your training record, on every device you sign in on.'}
         foot={(
           <button type="button" class="text-button foot" onClick={() => setFirst(!isFirst)}>
             {isFirst ? 'I already have a passkey' : 'Set up with a setup code…'}
@@ -86,7 +84,7 @@ export function FirstSyncScreen() {
     <main class="screen">
       <Welcome
         title={isStuck ? 'Not here yet' : 'One moment'}
-        detail={isStuck ? "Chalk couldn't fetch your record. It needs a connection the first time on a device." : 'Fetching your record.'}
+        detail={isStuck ? "Chalk couldn't fetch your record." : undefined}
       >
         {isStuck && <button type="button" class="prominent large" onClick={() => void sync.now()}>Try again</button>}
       </Welcome>
@@ -104,7 +102,7 @@ export function OnboardingScreen() {
   return (
     <main class="screen">
       <Welcome
-        title="Pick your units" detail="Chalk writes every weight and speed in these. You can change them later in Settings."
+        title="Pick your units"
         foot={<button type="button" class="text-button foot" onClick={() => pickBackup()}>Restore from a backup…</button>}
       >
         <div class="units">
@@ -123,13 +121,10 @@ export function EmptyLibrary({ half, onCreate }: { half: Half; onCreate: () => v
   return half === 'strength' ? (
     <Welcome
       title="Keep the exercises you actually do"
-      detail="Log what you lifted as plain reps × weight. Chalk works out what you have proven at every rep count, and what to load next time."
-      spokenDetail="Log what you lifted as plain reps times weight. Chalk works out what you have proven at every rep count, and what to load next time."
     ><button type="button" class="prominent large" onClick={onCreate}>Add your first exercise</button></Welcome>
   ) : (
     <Welcome
       title="Calibrate the machines you train on"
-      detail="Log an interval as time, what you set and the heart rate it cost. Chalk works out what to set on this machine to hit a zone."
     ><button type="button" class="prominent large" onClick={onCreate}>Add your first erg</button></Welcome>
   );
 }

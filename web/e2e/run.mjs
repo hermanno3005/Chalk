@@ -108,7 +108,7 @@ try {
     await mine.shot('new-exercise');
     await button('Add', mine.sheet()).click();
     await button(/^Front Squat, Nothing logged yet/).click();
-    await seen(page.getByText('Log a lift and your curve starts here.'));
+    await seen(page.getByText('Nothing logged yet.'));
     await mine.shot('nothing-logged');
     assert.match(page.url(), /\/exercise\//);
     await button('Log').click();

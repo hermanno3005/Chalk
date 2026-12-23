@@ -60,12 +60,9 @@ function ManageGymsSheet() {
     <Sheet title="Gyms" trailing={<DoneButton />}>
       <div class="form">
         {inUse.length + archived.length === 0 ? (
-          <Section><p class="row quiet">No gyms yet. One is created the first time you log on a machine, or from New gym… in the same menu you opened this from.</p></Section>
+          <Section><p class="row quiet">No gyms yet</p></Section>
         ) : (
-          <Section
-            title="Gyms"
-            footer="Tap to rename — a gym is remembered by identity, so renaming one costs its history nothing. Swipe to archive: an archived gym keeps every entry it holds and comes back the moment you log there again."
-          >{inUse.map(row)}</Section>
+          <Section title="Gyms">{inUse.map(row)}</Section>
         )}
         {archived.length > 0 && <Section title="Archived">{archived.map(row)}</Section>}
       </div>
@@ -80,7 +77,7 @@ function GymMachinesSheet({ gymID }: { gymID: string }) {
   return (
     <Sheet title={gym.name} trailing={<DoneButton />}>
       <div class="form">
-        {!sections.length && <Section><p class="row quiet">No machines here yet.</p></Section>}
+        {!sections.length && <Section><p class="row quiet">No machines yet</p></Section>}
         {sections.map(({ title, machines }) => (
           <Section key={title} title={title}>
             {machines.map(machine => (

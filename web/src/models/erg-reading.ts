@@ -87,9 +87,9 @@ export class ErgReading {
     });
     return {
       title: `No Z${zone} on this ${place} yet.`,
-      detail: `Nothing you've logged here averaged ${zoneRange(zones, zone)}.`,
+      detail: zoneRange(zones, zone),
       spokenTitle: `No zone ${zone} on this ${place} yet.`,
-      spokenDetail: `Nothing you've logged here averaged ${spokenZoneRange(zones, zone)}.`,
+      spokenDetail: spokenZoneRange(zones, zone),
       quotes,
     };
   }

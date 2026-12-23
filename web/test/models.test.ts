@@ -262,7 +262,7 @@ describe('erg reading', () => {
     f.interval(erg, { duration: 600, intensity: 11, averageHeartRate: 130, date: days(2) });
     f.interval(erg, { duration: 600, intensity: 13.5, averageHeartRate: 150, date: days(1) });
     const none = read(f, erg, { zone: 4 }).noLine('erg')!;
-    expect([none.title, none.detail]).toEqual(['No Z4 on this erg yet.', "Nothing you've logged here averaged 158–169 bpm."]);
+    expect([none.title, none.detail]).toEqual(['No Z4 on this erg yet.', '158–169 bpm']);
     expect(none.quotes.map(q => `Z${q.zone} ${q.clause}`)).toEqual(['Z5 3:00 at 16.5 km/h — too hard', 'Z3 10:00 at 13.5 km/h — too easy']);
     expect(read(f, erg).noLine('erg')).toBeNull();
   });
