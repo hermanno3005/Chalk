@@ -1,5 +1,21 @@
 # Chalk v1 — build specification
 
+> **Chalk is now a web app** ([ADR-0011](docs/adr/0011-chalk-is-a-web-app-on-cloudflare.md)), in `web/`. Its
+> words, derivations, screens and look are still the ones specified here. What no longer holds is the platform:
+> *One device. No backend, no accounts* in §1, the App Store posture of §15, SwiftData, Siri, Spotlight,
+> Shortcuts, rep-max cards, haptics and audio graphs.
+>
+> Added since, on the web only:
+>
+> - **An earlier day can be picked** when logging a lift or a block, for what was forgotten. It is today unless
+>   touched, never a day to come, and is not remembered for the next log. Invariant 6 of §3 stands: once an entry
+>   is there its date never changes.
+> - **Nightly backups**, listed under *Backup* in Settings
+>   ([ADR-0012](docs/adr/0012-chalk-keeps-nightly-backups.md)). This replaces *no automatic backup* in §15.1.
+> - **Devices** and **Access for Claude**, under *Account* in Settings
+>   ([ADR-0013](docs/adr/0013-an-assistant-reads-through-a-secret-link.md)).
+> - **Darker greys** than §15.4's prototype, so every grey word reaches 4.5:1. The goal's orange is unchanged.
+
 This is the build-ready spec. It is the output of [the wayfinding map](https://github.com/hermanno3005/Chalk/issues/1)
 and every decision ticket under it; each section names the ticket it came from so the reasoning
 is one click away. **The reasoning is not repeated here — the decisions are.**

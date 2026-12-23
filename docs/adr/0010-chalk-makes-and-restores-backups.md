@@ -1,5 +1,8 @@
 # Chalk makes and restores backups
 
+> Amended by [ADR-0012](0012-chalk-keeps-nightly-backups.md): the account now also keeps nightly backups, and one
+> from before each restore.
+
 This reverses the *no export and no import* line in ADR-0001 and SPEC §2. Chalk is now built
 so that the paid developer account is the only thing between it and the App Store, and the
 old durability story does not survive that. Xcode's Download Container is unavailable to

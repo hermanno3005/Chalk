@@ -1,6 +1,6 @@
 # Chalk
 
-A personal training-record tracker for iOS, in two halves. In strength you log
+A personal training-record tracker that runs in the browser, in two halves. In strength you log
 `reps × weight` entries and Chalk tells you what to load at the rack; in endurance you
 log intervals on indoor ergs with the heart rate they cost you, and Chalk tells you what
 to set on the machine. It is not a workout logger: there are no sessions and no sets.
@@ -53,6 +53,7 @@ axis so shapes are comparable between exercises.
 _Avoid_: Graph, chart, progression
 
 **Rep-max card**:
+_Swift app only; gone from the web app (ADR-0011)._
 One scope's strength curve read out as numbers rather than drawn, shown outside Chalk —
 by Siri, or from a Spotlight result — without opening it. Twelve rep-maxes, a dash where
 nothing is proven, and the machine named when the exercise is gym-bound; the scope is the
@@ -185,10 +186,15 @@ _Avoid_: Preferences, options, profile, configuration
 **Backup**:
 One file holding everything Chalk knows — every entry, exercise, erg, group, gym,
 machine and goal, your heart-rate zones and both units — readable by eye and restorable
-exactly. Made by you, when you choose; Chalk keeps none of its own. What carries your
-history across anything Chalk cannot carry it across itself: a new phone, a reinstall, a
-convert you regret.
+exactly. Made by you, when you choose. What carries your history across anything **sync**
+cannot: the move from the iPhone app, another account, the loss of this one.
 _Avoid_: Export, archive, snapshot, dump, save file
+
+**Nightly backup**:
+A copy of the whole record that your account keeps by itself: one for each night after a
+change, and one from before each restore, the last 30 of them. It is restored like a backup of
+your own, and is the way back from a mistake that has already synced.
+_Avoid_: Snapshot, version, history, restore point
 
 **Restore**:
 Loading a backup in place of everything Chalk holds — a replace, never a merge, so what
@@ -198,6 +204,34 @@ library that is not empty it first says what will be lost, how old the backup is
 unit it switches and zones it clears, because a stale backup restored by mistake is the
 one way it can cost you.
 _Avoid_: Import, merge, sync, recover
+
+**Sync**:
+Bringing this device and your account to the same record: what you changed here goes up, what
+you changed elsewhere comes down, and the later change to a row wins. It happens by itself
+whenever there is a connection, and nothing waits for it. Everything works without one.
+_Avoid_: Backup, upload, refresh, merge
+_Not_: a **restore**, which replaces everything, and which then syncs like any other change.
+
+**Account**:
+The owner of one record, reached by signing in with a passkey. There is one today. The current
+gym and the half on screen belong to a device, not to it.
+_Avoid_: User, profile, login
+
+**Device**:
+A browser or home screen app that is signed in to your account. Settings lists them, and any of
+them can be signed out from another. Signing one out ends its access; what it already holds stays
+on it.
+_Avoid_: Session, login, client
+
+**Reader link**:
+A secret address through which an assistant such as Claude can read your record and change
+nothing. An account has one or none, and a new one ends the old.
+_Avoid_: API key, token, integration, share link
+
+**Setup code**:
+The secret that lets a passkey be made for the account when no passkey can sign in: the first
+time, or after losing every one.
+_Avoid_: Password, invite, recovery key
 
 ### What you're heading toward
 

@@ -1,0 +1,27 @@
+{
+  "name": "chalk-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && npm run db:local && wrangler dev --port 8787 --host localhost:8787 --var SETUP_CODE:local-setup-code",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "e2e": "npm run build && node e2e/run.mjs",
+    "db:local": "wrangler d1 migrations apply chalk --local",
+    "deploy": "npm run build && (wrangler d1 migrations apply chalk --remote || true) && wrangler deploy && wrangler d1 migrations apply chalk --remote",
+    "deploy:bundled": "npm run build && node scripts/deploy-bundled.mjs"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
