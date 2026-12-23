@@ -1,7 +1,6 @@
 import { backUpEveryone, keptBackups, makeBackup, readBackup } from './backups';
-import { register, registrationOptions, signIn, signInOptions } from './passkeys';
 import { answerReader, endReader, newReader, readerState } from './reader';
-import { deviceName, devicesOf, endDevices, endSession, sessionOf } from './sessions';
+import { deviceName, devicesOf, doorFor, endDevices, endSession, sessionOf, type Session } from './sessions';
 import { sync } from './sync';
 
 export interface Env {
@@ -14,6 +13,9 @@ export interface Env {
 export class HTTPError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
+
+/** Most of the worker by far, and needed once in a year: read when someone signs in, not at every start. */
+const passkeys = () => import('./passkeys');
 
 const maxBody = 5_000_000;
 /** What the worker answers itself; everything else is the page. Kept the same as `run_worker_first`. */
@@ -49,16 +51,19 @@ async function route(request: Request, url: URL, env: Env): Promise<Response> {
   const fields = body as Record<string, unknown>;
 
   switch (url.pathname) {
-    case '/api/register/options': return registrationOptions(fields, url, env);
-    case '/api/register': return register(fields, url, deviceName(request), env);
-    case '/api/signin/options': return signInOptions(url, env);
-    case '/api/signin': return signIn(fields, url, deviceName(request), env);
+    case '/api/register/options': return (await passkeys()).registrationOptions(fields, url, env);
+    case '/api/register': return (await passkeys()).register(fields, url, deviceName(request), env);
+    case '/api/signin/options': return (await passkeys()).signInOptions(url, env);
+    case '/api/signin': return (await passkeys()).signIn(fields, url, deviceName(request), env);
     case '/api/signout': return endSession(request, env);
+  }
+  if (url.pathname === '/api/sync') {
+    const { response, session } = await sync(fields, await doorFor(request, env), env);
+    return renewed(response, session);
   }
   const session = await sessionOf(request, env), { accountID } = session;
   const response = await (async () => {
     switch (url.pathname) {
-      case '/api/sync': return sync(fields, session, env);
       case '/api/backups': return Response.json({ backups: await keptBackups(accountID, env) });
       case '/api/backups/read': return readBackup(accountID, fields.madeAt, env);
       case '/api/backups/make': await makeBackup(accountID, env); return Response.json({});
@@ -70,6 +75,9 @@ async function route(request: Request, url: URL, env: Env): Promise<Response> {
       default: throw new HTTPError(404, 'Nothing here.');
     }
   })();
+  return renewed(response, session);
+}
+function renewed(response: Response, session: Session): Response {
   if (session.renewed) response.headers.set('set-cookie', session.renewed);
   return response;
 }

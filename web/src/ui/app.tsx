@@ -5,7 +5,7 @@ import { DetailScreen } from './detail';
 import { LibraryScreen } from './library';
 import { inform, OverlayHost, Toast } from './overlay';
 import { useRoute } from './route';
-import { useStore, useSync } from './session';
+import { useSignedOut, useStore } from './session';
 import { FirstSyncScreen, OnboardingScreen, SignInScreen } from './welcome';
 
 export function App() {
@@ -18,7 +18,7 @@ export function App() {
   );
 }
 function Screens() {
-  const store = useStore(), sync = useSync(), route = useRoute();
+  const store = useStore(), isSignedOut = useSignedOut(), route = useRoute();
   // The groups are suggested only once the account has said whether it has any.
   const isRead = store.accountID !== null && store.cursor !== null;
   useEffect(() => { if (isRead) prepareRecord(store); }, [isRead, store.accountID]);
@@ -29,7 +29,7 @@ function Screens() {
   }, [store.failure]);
 
   if (!store.accountID) return <SignInScreen />;
-  if (!isRead) return sync.state === 'signedOut' ? <SignInScreen /> : <FirstSyncScreen />;
+  if (!isRead) return isSignedOut ? <SignInScreen /> : <FirstSyncScreen />;
   if (needsUnits(store)) return <OnboardingScreen />;
   return (
     <>

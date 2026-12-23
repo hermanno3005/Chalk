@@ -3,6 +3,7 @@ import { clock } from '../domain/endurance-text';
 import { lastRep, repRange, type RepMaxCurve } from '../domain/rep-max-curve';
 import type { ErgUnit } from '../domain/rows';
 import { hardnessSign, step } from '../domain/units';
+import { nearest } from '../models/erg-reading';
 import { axisEnd, type ZonePoint } from '../domain/zone-line';
 
 const axisHeight = 20;
@@ -21,7 +22,7 @@ interface ChartProps {
 
 /** A line read by dragging along it. */
 function Chart({ label, spokenValue, domain, padding, ticks, best, ghost = [], isStepped, room, selected, onScrub, onStep }: ChartProps) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), left = useRef(0);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const measure = () => setSize({ width: box.current!.clientWidth, height: box.current!.clientHeight });
@@ -38,7 +39,7 @@ function Chart({ label, spokenValue, domain, padding, ticks, best, ghost = [], i
     y: ((high + air - y) / (high - low + 2 * air)) * plot,
   });
   const scrub = (event: PointerEvent) => {
-    const x = event.clientX - box.current!.getBoundingClientRect().left - padding[0];
+    const x = event.clientX - left.current - padding[0];
     onScrub(domain[0] + (x / across) * (domain[1] - domain[0]));
   };
   const dot = best.find(p => p.x === selected);
@@ -47,7 +48,11 @@ function Chart({ label, spokenValue, domain, padding, ticks, best, ghost = [], i
     <div
       ref={box} class="chart" role="slider" tabIndex={0} aria-label={label} aria-valuetext={spokenValue}
       aria-valuemin={domain[0]} aria-valuemax={domain[1]} aria-valuenow={selected}
-      onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }}
+      onPointerDown={event => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        left.current = event.currentTarget.getBoundingClientRect().left;
+        scrub(event);
+      }}
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event); }}
       onKeyDown={event => {
         const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
@@ -117,7 +122,11 @@ export function ZoneChart({ points, unit, zone, selected, spokenValue, onSelect 
       ticks={[0, 300, 600, 900, 1200].map(value => ({ value, label: clock(value) }))}
       best={points.map(p => ({ x: p.duration, y: p.intensity * sign }))}
       room={(span, high) => Math.max(span * 0.15, Math.abs(high) * 0.04, step(unit))}
-      selected={selected} onScrub={onSelect}
+      selected={selected}
+      onScrub={value => {
+        const { duration } = nearest(value, points, p => p.duration)!;
+        if (duration !== selected) onSelect(duration);
+      }}
       onStep={direction => {
         const next = points[points.findIndex(p => p.duration === selected) + direction];
         if (next) onSelect(next.duration);

@@ -1,6 +1,6 @@
 import { LogDay, relativeDay } from '../domain/dates';
 import { goalOn, isCrossed, scopeOf, spokenGoal, type Goal } from '../domain/goals';
-import { isALift, isGymBound, latest, machineCaption, spokenMachineCaption, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
+import { isGymBound, latestLift, machineCaption, spokenMachineCaption, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
 import { machineHint, type Hint } from '../domain/hints';
 import { machineMenu, type MenuSection } from '../domain/machine-menu';
 import { matchOnCreate } from '../domain/name-match';
@@ -85,7 +85,7 @@ export class LogSheetModel {
     this.number = editing
       ? new TwoStageNumber(editing.reps, editing.weight, store.weightUnit)
       : new TwoStageNumber(
-        latest(exercise.entries, isALift)?.reps ?? defaultReps, latest(this.entries, isALift)?.weight ?? null, store.weightUnit,
+        latestLift(exercise.entries)?.reps ?? defaultReps, latestLift(this.entries)?.weight ?? null, store.weightUnit,
       );
   }
   get title() { return this.caption.exercise.name; }
@@ -122,7 +122,7 @@ export class LogSheetModel {
   createMachine(gym: Gym, name: string | null) { if (this.caption.create(gym, name)) this.reseed(); }
   private reseed() {
     this.rescope();
-    if (!this.editing) this.number.seedWeight(latest(this.entries, isALift)?.weight ?? null);
+    if (!this.editing) this.number.seedWeight(latestLift(this.entries)?.weight ?? null);
   }
   save(): boolean {
     const { reps, weight } = this.number;

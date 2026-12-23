@@ -2,7 +2,7 @@ import {
   clock, inclineText, intensityText, spokenDuration, spokenIncline, spokenIntensity,
 } from './endurance-text';
 import {
-  isALift, isAnInterval, isErg, isGymBound, lastLogged, latest, machineCaption, machineName, spokenMachineCaption,
+  isALift, isAnInterval, isErg, isGymBound, lastLogged, latestInterval, machineCaption, machineName, spokenMachineCaption,
   type Entry, type Exercise, type Machine,
 } from './graph';
 import { modelOf } from './name-match';
@@ -43,7 +43,7 @@ export function ergHint(
   if (!isErg(erg) || !unit || !isGymBound(erg) || !zones) return null;
   if (entriesInScope(erg, machine).some(isAnInterval)) return null;
   const sibling = sameModelElsewhere(erg, machine) ?? siblingOf(erg, machine);
-  const last = sibling && latest(sibling.entries, isAnInterval);
+  const last = sibling && latestInterval(sibling.entries);
   if (!sibling || !last) return null;
   const zone = zoneOf(zones, last.averageHeartRate);
   const point = zoneLine(sibling.entries, zones, unit, zone, last.incline).points.find(p => p.duration === last.duration);

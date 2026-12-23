@@ -1,7 +1,7 @@
 import { relativeDay } from '../domain/dates';
 import { goalOn, scopeOf } from '../domain/goals';
 import {
-  cleaned, halfOf, isALift, isAnInterval, isErg, latest, type Entry, type Exercise, type Group, type Gym,
+  cleaned, halfOf, isErg, latestInterval, latestLift, type Entry, type Exercise, type Group, type Gym,
 } from '../domain/graph';
 import {
   heartRates, intervalText, liftText, spokenFullInterval, spokenInterval, spokenLift,
@@ -17,7 +17,7 @@ import type { Store } from '../store/store';
 export const ungrouped = 'Ungrouped';
 
 /** The entry the library speaks of: the last lift, or the last interval of an erg. */
-export const lastOf = (exercise: Exercise): Entry | null => latest(exercise.entries, isErg(exercise) ? isAnInterval : isALift);
+export const lastOf = (exercise: Exercise): Entry | null => (isErg(exercise) ? latestInterval : latestLift)(exercise.entries);
 
 export interface Tile {
   exercise: Exercise;

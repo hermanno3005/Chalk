@@ -11,7 +11,11 @@ export function zonesFrom(bounds: unknown): Zones | null {
   return bounds.every((b, i) => i === 0 || bounds[i - 1] < b) ? (bounds as unknown as Zones) : null;
 }
 export const allZones = [1, 2, 3, 4, 5];
-export const zoneOf = (zones: Zones, bpm: number) => 1 + zones.filter(bound => bpm >= bound).length;
+export function zoneOf(zones: Zones, bpm: number): number {
+  let zone = 1;
+  for (const bound of zones) if (bpm >= bound) zone++;
+  return zone;
+}
 
 export function zoneRange(zones: Zones, zone: number): string {
   if (zone <= 1) return `below ${zones[0]} bpm`;

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { relativeDay } from '../domain/dates';
 import { clock, intensityText, spokenDuration, spokenIntensity } from '../domain/endurance-text';
 import { machineCaption, spokenMachineCaption, type Entry } from '../domain/graph';
@@ -19,19 +20,37 @@ import { useStore } from './session';
 const deleting = (store: Store, entry: Entry) =>
   [{ label: 'Delete', icon: 'trash' as const, isDestructive: true, onPick: () => store.write(w => w.remove('entry', entry.id)) }];
 
+const atOnce = 40;
+/** Rows drawn as they are scrolled to: a well-kept exercise has hundreds. */
+function Rows<T>({ of, row }: { of: T[]; row: (item: T) => ComponentChildren }) {
+  const [count, setCount] = useState(atOnce), end = useRef<HTMLDivElement>(null);
+  const isMore = count < of.length;
+  useLayoutEffect(() => {
+    if (!isMore) return;
+    const observer = new IntersectionObserver(
+      ([{ isIntersecting }]) => { if (isIntersecting) setCount(count + atOnce); },
+      { root: end.current!.closest('.form'), rootMargin: '1000px' },
+    );
+    observer.observe(end.current!);
+    return () => observer.disconnect();
+  }, [count, isMore]);
+  return <>{of.slice(0, count).map(row)}{isMore && <div ref={end} />}</>;
+}
+
 /** Every entry behind a rep-max, the one that sets it marked. */
 export function HistorySheet({ exerciseID, machineID, reps }: { exerciseID: string; machineID: string | null; reps: number }) {
   const store = useStore(), { exercises, machines } = store.graph, { weightUnit } = store;
   const exercise = exercises.get(exerciseID);
   const entries = exercise ? entriesAtLeast(reps, entriesInScope(exercise, machines.get(machineID ?? '') ?? null)) : [];
-  const best = Math.max(...entries.map(e => e.weight));
-  const setter = entries.filter(e => e.weight === best).sort((a, b) => a.date - b.date)[0];
+  entries.sort((a, b) => b.date - a.date);
+  // The first to reach the best.
+  const setter = entries.reduceRight<Entry | null>((best, e) => (!best || e.weight > best.weight ? e : best), null);
   return (
     <Sheet title={`${plural(reps, 'rep')} and above`} trailing={<DoneButton />}>
       {!entries.length && <CloseNow />}
       <div class="form plain">
         <Section>
-          {entries.sort((a, b) => b.date - a.date).map(entry => {
+          <Rows of={entries} row={entry => {
             const day = relativeDay(entry.date), { machine } = entry, isBest = entry === setter;
             const spoken = [
               spokenLift(entry, weightUnit), day, machine && spokenMachineCaption(machine), isBest && 'sets this best', 'Edits this entry',
@@ -49,7 +68,7 @@ export function HistorySheet({ exerciseID, machineID, reps }: { exerciseID: stri
                 </button>
               </SwipeRow>
             );
-          })}
+          }} />
         </Section>
       </div>
     </Sheet>
@@ -93,8 +112,8 @@ export function ErgHistorySheet({ ergID, machineID, selection, listing }: {
   return (
     <Sheet title={title.text} spokenTitle={title.spoken} trailing={<DoneButton />}>
       <div class="form plain">
-        {rows.length > 0 && <Section>{rows.map(row)}</Section>}
-        {older.length > 0 && <Section title="Older — not in the line">{older.map(row)}</Section>}
+        {rows.length > 0 && <Section><Rows of={rows} row={row} /></Section>}
+        {older.length > 0 && <Section title="Older — not in the line"><Rows of={older} row={row} /></Section>}
         {rows.length + older.length === 0 && <div class="none-left"><Icon name="tray" /><p>No entries left</p></div>}
       </div>
     </Sheet>

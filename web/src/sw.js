@@ -3,12 +3,33 @@
 const files = FILES;
 const cacheName = 'chalk-VERSION';
 
+/** What has a hash in its name never changes, so the copy of the version before will do. The rest is asked for anew. */
+async function keep(file, cache) {
+  const isHashed = file.startsWith('/assets/');
+  const response = (isHashed && await caches.match(file)) || await fetch(file, isHashed ? {} : { cache: 'no-cache' });
+  // While a version is going online its parts may still come from the one before, where an address that
+  // names no file is the page. Better to stay with the old one and try again than to keep a mixture.
+  const isWhole = file === '/'
+    ? (text => files.some(f => f.endsWith('.js') && text.includes(f)))(await response.clone().text())
+    : !response.headers.get('content-type')?.startsWith('text/html');
+  if (!response.ok || !isWhole) throw new Error(`${file} isn't there yet.`);
+  await cache.put(file, response);
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll(files.map(file => new Request(file, { cache: 'reload' })));
+    await Promise.all(files.map(file => keep(file, cache)));
     await self.skipWaiting();
   })());
+  // Where a browser knows how, it takes the page from the cache itself, without waking this worker first.
+  if (event.addRoutes) {
+    event.waitUntil(event.addRoutes([
+      { condition: { urlPattern: new URLPattern({ pathname: '/api/*' }) }, source: 'network' },
+      { condition: { urlPattern: new URLPattern({ pathname: '/' }) }, source: { cacheName } },
+      { condition: { urlPattern: new URLPattern({ pathname: '/assets/*' }) }, source: { cacheName } },
+    ]).catch(() => {}));
+  }
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

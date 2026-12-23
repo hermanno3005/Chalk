@@ -81,6 +81,8 @@ export class Sync {
         if (store.accountID !== account) return;
         if (answer.reset) await store.offerEverything();
         else await store.receive(sent, answer.changes, answer.cursor);
+        // Fewer are waiting now.
+        if (sent.length) this.tell();
         more = answer.reset || answer.more || store.pendingCount > 0;
       }
       this.show('synced');
@@ -91,6 +93,7 @@ export class Sync {
   private show(state: SyncState) {
     if (state === this.state) return;
     this.state = state;
-    for (const listener of [...this.listeners]) listener();
+    this.tell();
   }
+  private tell() { for (const listener of [...this.listeners]) listener(); }
 }

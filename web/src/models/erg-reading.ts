@@ -1,7 +1,7 @@
 import {
   clock, inclineText, intensityText, paceText, spokenDuration, spokenHeartRate, spokenIncline, spokenIntensity, spokenPace,
 } from '../domain/endurance-text';
-import { isAnInterval, latest, type Entry } from '../domain/graph';
+import { isAnInterval, latestInterval, perList, type Entry } from '../domain/graph';
 import type { DistanceUnit, ErgUnit } from '../domain/rows';
 import { entriesText } from '../domain/text';
 import { hasIncline, roundedIncline } from '../domain/units';
@@ -14,6 +14,9 @@ export interface Readout {
   spoken: string; spokenPace: string | null; spokenHeartRate: string;
 }
 
+const inclinesOf = perList((entries: readonly Entry[]) =>
+  [...new Set(entries.filter(isAnInterval).map(e => roundedIncline(e.incline)))].sort((a, b) => a - b));
+
 /** An erg's five zone lines at one incline, and the point on them you are looking at. */
 export class ErgReading {
   readonly isEmpty: boolean;
@@ -25,10 +28,9 @@ export class ErgReading {
     entries: Entry[], readonly zones: Zones | null, readonly unit: ErgUnit, readonly distance: DistanceUnit,
     wanted: Selection | null,
   ) {
-    const intervals = entries.filter(isAnInterval);
-    this.isEmpty = !intervals.length;
-    this.inclines = hasIncline(unit) ? [...new Set(intervals.map(e => roundedIncline(e.incline)))].sort((a, b) => a - b) : [];
-    const last = latest(intervals, isAnInterval);
+    const last = latestInterval(entries);
+    this.isEmpty = !last;
+    this.inclines = hasIncline(unit) ? inclinesOf(entries) : [];
     if (!zones || !last) return;
     // It opens on the last interval, the point you would come back to.
     const selection = { ...wanted ?? {
@@ -38,7 +40,7 @@ export class ErgReading {
     if (hasIncline(unit) && !this.inclines.includes(selection.incline)) {
       selection.incline = nearest(selection.incline, this.inclines, i => i)!;
     }
-    this.lines = zoneLines(intervals, zones, unit, selection.incline);
+    this.lines = zoneLines(entries, zones, unit, selection.incline);
     const point = nearest(selection.duration, this.lines.get(selection.zone)!.points, p => p.duration);
     if (point) selection.duration = point.duration;
     this.selection = selection;
@@ -115,7 +117,7 @@ export class ErgReading {
     };
   }
 }
-function nearest<T>(value: number, options: T[], of: (option: T) => number): T | undefined {
+export function nearest<T>(value: number, options: T[], of: (option: T) => number): T | undefined {
   let best: T | undefined;
   for (const option of options) if (best === undefined || Math.abs(of(option) - value) < Math.abs(of(best) - value)) best = option;
   return best;

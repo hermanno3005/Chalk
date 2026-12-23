@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Half } from '../domain/rows';
 import { isErg } from '../domain/graph';
 import { unbrokenAtSlashes } from '../domain/text';
@@ -15,7 +15,7 @@ import { LapListSheet, LogSheet } from './log';
 import { openMenu, present } from './overlay';
 import { GoalDonut } from './parts';
 import { openExercise } from './route';
-import { useStore, useSync } from './session';
+import { theSync, useSignedOut, useStore } from './session';
 import { useDragToGroup } from './drag';
 import { EmptyLibrary, enter, usePasskey } from './welcome';
 
@@ -25,7 +25,7 @@ export function LibraryScreen({ isBehind }: { isBehind: boolean }) {
   const store = useStore(), { half } = store;
   const [query, setQuery] = useState('');
   const [isArranging, arrange] = useState(false);
-  const { tiles, sections, resume } = library(store, half);
+  const { tiles, sections, resume } = useMemo(() => library(store, half), [store.revision, half]);
   const isSearching = query.trim() !== '';
   const open = (id: string) => { openExercise(id); setQuery(''); };
   const show = (half: Half) => { arrange(false); setQuery(''); store.half = half; };
@@ -168,9 +168,9 @@ function Results({ matches, query, half, onOpen }: { matches: Tile[]; query: str
 
 /** Everything keeps working signed out, on this device alone, so this only says so. */
 function SignedOut() {
-  const sync = useSync();
-  const { isBusy, problem, use } = usePasskey(account => enter(account, sync));
-  if (sync.state !== 'signedOut') return null;
+  const isSignedOut = useSignedOut();
+  const { isBusy, problem, use } = usePasskey(account => enter(account, theSync()));
+  if (!isSignedOut) return null;
   return (
     <button type="button" class="signed-out" disabled={isBusy} onClick={() => use(signIn)}>
       <Icon name="person" /><span>{problem ?? 'Signed out — what you log stays on this device.'}</span><b>Sign in</b>

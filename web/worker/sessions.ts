@@ -19,13 +19,33 @@ export async function startSession(accountID: string, device: string, env: Env):
   ]);
   return Response.json({ account: accountID }, { headers: { 'set-cookie': setCookie(token, lifetime) } });
 }
-export async function sessionOf(request: Request, env: Env): Promise<Session> {
+/** Each trip to the database is one across an ocean, so what a request asks of it can travel with the look at its session. */
+export interface Door {
+  hash: string;
+  now: number;
+  /** Reads the session, to be the first of a batch; `enter` takes what it found. */
+  look: D1PreparedStatement;
+  enter(found: unknown): Promise<Session>;
+}
+export async function doorFor(request: Request, env: Env): Promise<Door> {
   const token = tokenIn(request), now = Date.now();
-  const hash = token && await hashed(token);
-  const row = hash && await env.DB
-    .prepare('SELECT account_id, expires_at, seen_at FROM session WHERE token_hash = ? AND expires_at > ?')
-    .bind(hash, now).first<{ account_id: string; expires_at: number; seen_at: number | null }>();
-  if (!token || !hash || !row) throw new HTTPError(401, 'Sign in first.');
+  if (!token) throw new HTTPError(401, 'Sign in first.');
+  const hash = await hashed(token);
+  return {
+    hash, now,
+    look: env.DB.prepare('SELECT account_id, expires_at, seen_at FROM session WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
+    enter: found => entered(found as SessionRow | null | undefined, { request, token, hash, now }, env),
+  };
+}
+export async function sessionOf(request: Request, env: Env): Promise<Session> {
+  const door = await doorFor(request, env);
+  return door.enter(await door.look.first());
+}
+interface SessionRow { account_id: string; expires_at: number; seen_at: number | null }
+async function entered(
+  row: SessionRow | null | undefined, { request, token, hash, now }: { request: Request; token: string; hash: string; now: number }, env: Env,
+): Promise<Session> {
+  if (!row) throw new HTTPError(401, 'Sign in first.');
   const isRenewed = row.expires_at - now <= lifetime - renewAfter;
   if (isRenewed || (row.seen_at ?? 0) < now - seenAgainAfter) {
     await env.DB.prepare('UPDATE session SET expires_at = ?, name = ?, seen_at = ? WHERE token_hash = ?')
