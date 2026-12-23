@@ -1,4 +1,4 @@
-import { now, relativeDay } from '../domain/dates';
+import { LogDay, relativeDay } from '../domain/dates';
 import { goalOn, isCrossed, scopeOf, spokenGoal, type Goal } from '../domain/goals';
 import { isALift, isGymBound, latest, machineCaption, spokenMachineCaption, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
 import { machineHint, type Hint } from '../domain/hints';
@@ -71,6 +71,8 @@ const defaultReps = 5;
 export class LogSheetModel {
   readonly caption: MachineCaption;
   readonly number: TwoStageNumber;
+  /** When it is logged for; `null` over an entry that is there already, whose date stays (SPEC §3, invariant 6). */
+  readonly day: LogDay | null;
   /** The scope's entries without the one being edited, which is what the verdict measures against. */
   private entries: Entry[] = [];
   private hint: Hint | null = null;
@@ -78,6 +80,7 @@ export class LogSheetModel {
 
   constructor(private readonly store: Store, exercise: Exercise, machine: Machine | null, private readonly editing: Entry | null = null) {
     this.caption = new MachineCaption(store, exercise.id, machine?.id ?? null, editing !== null);
+    this.day = editing ? null : new LogDay();
     this.rescope();
     this.number = editing
       ? new TwoStageNumber(editing.reps, editing.weight, store.weightUnit)
@@ -128,7 +131,7 @@ export class LogSheetModel {
     const machineId = machine?.id ?? null, wasArchived = machine?.gym?.isArchived ?? false;
     this.store.write(w => {
       if (this.editing) return w.patch('entry', this.editing.id, { reps, weight, machineId });
-      w.put('entry', entryRow({ reps, weight, date: now(), exerciseId: this.caption.exerciseID, machineId }));
+      w.put('entry', entryRow({ reps, weight, date: this.day!.at, exerciseId: this.caption.exerciseID, machineId }));
       this.caption.logged(w);
     });
     this.caption.afterLogging(wasArchived);

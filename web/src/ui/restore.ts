@@ -1,9 +1,10 @@
 import { backupFilename, Refusal } from '../domain/backup';
 import { now } from '../domain/dates';
-import { makeBackup, Restore } from '../models/record';
-import { alert, cancelButton, inform } from './overlay';
+import { fileOf, makeBackup, Restore } from '../models/record';
+import { makeBackupAside, readBackup } from './account';
+import { alert, cancelButton, inform, toast } from './overlay';
 import { goHome } from './route';
-import { theStore } from './session';
+import { theStore, theSync } from './session';
 
 /** Lets a file be picked, asks when there is something to lose, and replaces the record with it. */
 export function pickBackup() {
@@ -17,19 +18,41 @@ export function pickBackup() {
     } catch {
       return inform("Can't restore", "Chalk couldn't open this file. Nothing was changed.");
     }
-    try {
-      const restore = new Restore(theStore(), text);
-      const replace = () => { restore.replace(); goHome(); };
-      if (!restore.confirmation) return replace();
-      alert({
-        title: 'Restore this backup?', message: restore.confirmation,
-        buttons: [cancelButton, { label: 'Restore', role: 'destructive', onPress: replace }],
-      });
-    } catch (error) {
-      inform("Can't restore", error instanceof Refusal ? error.message : "Chalk couldn't restore this backup. Nothing was changed.");
-    }
+    restore(text);
   };
   input.click();
+}
+/** Fetches a nightly backup and restores it as if it were a file. */
+export async function restoreKept(madeAt: number) {
+  try {
+    restore(fileOf(await readBackup(madeAt), madeAt));
+  } catch (error) {
+    inform("Can't restore", (error as Error).message);
+  }
+}
+function restore(text: string) {
+  try {
+    const restore = new Restore(theStore(), text);
+    const replace = () => { restore.replace(); goHome(); };
+    if (!restore.confirmation) return replace();
+    alert({
+      title: 'Restore this backup?', message: restore.confirmation,
+      buttons: [cancelButton, {
+        label: 'Restore', role: 'destructive', onPress: () => void keepAside().then(replace).then(() => toast('Restored')),
+      }],
+    });
+  } catch (error) {
+    inform("Can't restore", error instanceof Refusal ? error.message : "Chalk couldn't restore this backup. Nothing was changed.");
+  }
+}
+/** Puts what is about to be replaced among the nightly backups. Without a connection it goes on without. */
+async function keepAside() {
+  const store = theStore(), sync = theSync();
+  const keep = async () => {
+    await sync.now();
+    if (sync.state === 'synced' && !store.pendingCount) await makeBackupAside();
+  };
+  await Promise.race([keep().catch(() => {}), new Promise(done => setTimeout(done, 5000))]);
 }
 
 /** Through the share sheet on a phone, so it can go to Files; a download everywhere else. */

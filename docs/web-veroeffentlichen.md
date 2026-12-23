@@ -79,7 +79,8 @@ Nach jeder Änderung wieder:
 npm run deploy
 ```
 
-Offene Geräte laden die neue Version im Hintergrund und zeigen sie beim nächsten Öffnen.
+Offene Geräte suchen bei jedem Zurückkehren nach einer neuen Version und übernehmen sie von selbst, sobald kein
+Fenster offen ist und gerade niemand tippt.
 
 ### Aus einer Claude-Sitzung
 
@@ -99,6 +100,16 @@ Wer nicht jedes Mal das Terminal öffnen will: im Cloudflare-Dashboard beim Work
 `npm run deploy`. Meldet der Build bei den Migrationen fehlende Rechte, fehlt dem Build-Token **D1 → Edit**. Das
 lässt sich im Cloudflare-Profil unter **API Tokens** ergänzen.
 
+## Claude nach dem Training fragen
+
+1. In Chalk **Settings → Access for Claude → Make a link** und den Link kopieren. Er wird nur einmal angezeigt.
+2. Auf claude.ai unter **Settings → Connectors** einen eigenen Connector hinzufügen und den Link als Adresse
+   einsetzen. Eine Anmeldung ist nicht nötig.
+3. Im Chat den Connector einschalten und fragen, zum Beispiel: *Wo stagniere ich seit zwei Monaten?*
+
+Der Link kann nur lesen. Wer ihn hat, sieht aber alles, was geloggt wurde: nicht weitergeben. Mit **Turn off** ist
+er sofort ungültig.
+
 ## Wenn etwas klemmt
 
 | Was | Was hilft |
@@ -106,4 +117,5 @@ lässt sich im Cloudflare-Profil unter **API Tokens** ergänzen.
 | „No setup code is in place.“ | Schritt 3 fehlt, oder der Code hat weniger als 16 Zeichen. |
 | Passkey verloren | Mit dem Einrichtungscode einen neuen anlegen. Die Daten bleiben. |
 | „Something went wrong.“ gleich nach dem Veröffentlichen | Die Tabellen fehlen: `npx wrangler d1 migrations apply chalk --remote` |
-| Daten versehentlich gelöscht oder überschrieben | Ein Backup zurückspielen. Cloudflare kann die Datenbank außerdem auf einen früheren Zeitpunkt der letzten Tage zurücksetzen (D1 *Time Travel*). |
+| Gerät verloren | **Settings → Devices** und es dort abmelden. Was schon darauf liegt, bleibt dort, bis Chalk gelöscht ist. |
+| Daten versehentlich gelöscht oder überschrieben | **Settings → Nightly backups** und die Nacht davor wählen. Cloudflare kann die Datenbank außerdem auf einen früheren Zeitpunkt der letzten Tage zurücksetzen (D1 *Time Travel*). |

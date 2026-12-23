@@ -7,9 +7,10 @@
   --accent: var(--primary);
   --on-accent: var(--ground);
   --grey: light-dark(#a2a7ac, #8a8f96);
-  --secondary: var(--grey);
-  --tertiary: color-mix(in srgb, var(--grey) 45%, transparent);
-  --system-grey: light-dark(rgb(60 60 67 / .6), rgb(235 235 245 / .6));
+  /* Words are darker than the app's were, so each can be read at 4.5:1 on the ground and on a tile. */
+  --secondary: light-dark(#62676d, #9a9fa6);
+  --tertiary: light-dark(#6f747a, #82878e);
+  --system-grey: light-dark(rgb(60 60 67 / .8), rgb(235 235 245 / .6));
   --surface: color-mix(in srgb, var(--grey) 16%, transparent);
   --hairline: light-dark(rgb(60 60 67 / .16), rgb(84 84 88 / .55));
   --key: light-dark(rgb(0 0 0 / .07), rgb(255 255 255 / .13));
@@ -123,8 +124,6 @@ h2:focus-visible, input[type=text]:focus-visible { outline: 0; }
 .tiles { border-radius: 14px; transition: background .15s, box-shadow .15s; }
 .tiles.targeted { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 12%, transparent); }
 .tiles h2 { display: flex; justify-content: space-between; align-items: last baseline; margin-bottom: 8px; color: var(--secondary); font-size: calc(13 * var(--pt)); line-height: 1.23; }
-/* Lighter still than its header, as in the app. */
-.tiles h2 .count { opacity: .75; }
 .tiles.ungrouped h2 { color: var(--tertiary); }
 .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile {
@@ -146,7 +145,7 @@ button.tile:active, .resume-open:active { opacity: .6; }
 .search { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 100px; background: var(--surface); font-weight: 400; cursor: text; }
 .search .icon { width: 20px; height: 20px; color: var(--system-grey); }
 .search input { flex: 1; font-size: max(16px, calc(16 * var(--pt))); }
-.search input::placeholder { color: light-dark(rgb(60 60 67 / .3), rgb(235 235 245 / .3)); }
+.search input::placeholder { color: var(--secondary); }
 .search button { display: grid; }
 .search:has(input:focus-visible) { outline: 2px solid var(--tertiary); }
 .results .row.action { color: inherit; }
@@ -165,7 +164,7 @@ button.tile:active, .resume-open:active { opacity: .6; }
 .detail-number.dimmed { color: var(--tertiary); }
 .detail-aside { font-size: calc(18 * var(--pt)); }
 .goal-line { display: flex; align-items: center; gap: 8px; margin-top: 9px; color: var(--goal); font-size: calc(15 * var(--pt)); line-height: 1.33; }
-.goal-line.reached { color: var(--grey); }
+.goal-line.reached { color: var(--secondary); }
 .donut { width: 22px; height: 22px; margin: -2px; flex: none; transform: rotate(-90deg); fill: none; stroke: var(--goal); stroke-width: 4; }
 .donut.reached { stroke: var(--grey); }
 .donut circle:first-child { opacity: .22; }
@@ -181,7 +180,7 @@ button.tile:active, .resume-open:active { opacity: .6; }
 .chart-ghost { stroke: var(--grey); stroke-width: 2; stroke-dasharray: .1 6; }
 .chart-dot { fill: var(--accent); }
 .chart-rule { stroke: var(--grey); stroke-opacity: .4; stroke-width: 1; }
-.chart text { fill: color-mix(in srgb, var(--system-grey) 55%, transparent); font-size: calc(13 * var(--pt)); }
+.chart text { fill: var(--tertiary); font-size: calc(13 * var(--pt)); }
 .chart text.selected { fill: var(--system-grey); }
 
 .facts { margin-top: 16px; }
@@ -273,6 +272,7 @@ dialog::backdrop { background: rgb(0 0 0 / .22); animation: fade .25s; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 8px 0; font-size: calc(17 * var(--pt)); }
 .row.action .icon { width: 1.4em; }
 .row.stacked { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
+.row.link { font-size: calc(13 * var(--pt)); font-weight: 500; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .row.numbers { font-variant-numeric: tabular-nums; }
 .row .caption { font-size: calc(12 * var(--pt)); color: var(--secondary); }
 .row .caption.faint { color: var(--tertiary); }
@@ -323,13 +323,17 @@ dialog::backdrop { background: rgb(0 0 0 / .22); animation: fade .25s; }
 @media (max-height: 640px) { .keypad button { min-height: 48px; } }
 .number-header { flex: none; display: flex; align-items: center; min-height: 44px; }
 .number-header .date { margin-left: auto; color: var(--secondary); font-size: calc(15 * var(--pt)); }
+.day-picker { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; color: var(--secondary); font-size: calc(15 * var(--pt)); cursor: pointer; }
+.day-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 17px; -webkit-appearance: none; appearance: none; }
+.day-picker:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.number-header .day-picker { margin-left: auto; padding: 0 4px; }
 .number-middle { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; }
 .giant-number { display: grid; place-items: center; width: 100%; min-height: 110px; overflow: hidden; }
 .giant-number span { font-size: calc(92 * var(--pt)); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .verdict { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; text-align: center; color: var(--secondary); font-size: calc(15 * var(--pt)); }
 .verdict.goal { color: var(--goal); }
 .verdict.hint { color: var(--tertiary); }
-.verdict.reached { color: var(--grey); }
+.verdict.reached { color: var(--secondary); }
 .clear-goal { align-self: center; margin-top: 8px; }
 .machine-caption { align-self: center; display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 8px; color: var(--secondary); font-size: calc(15 * var(--pt)); }
 .machine-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

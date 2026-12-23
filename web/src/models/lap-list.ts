@@ -1,4 +1,4 @@
-import { now, relativeDay } from '../domain/dates';
+import { LogDay, relativeDay } from '../domain/dates';
 import { EnduranceInput, spokenInput } from '../domain/endurance-input';
 import { columnsFor, fieldName, type Field } from '../domain/endurance-text';
 import { isAnInterval, latest, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
@@ -37,8 +37,11 @@ export class LapListModel {
   private hasTyped = false;
   private readonly original: { values: Values; machineID: string | null } | null;
 
+  /** When it is logged for; `null` over an entry that is there already. */
+  readonly day: LogDay | null;
   constructor(private readonly store: Store, erg: Exercise, machine: Machine | null, private readonly editing: Entry | null = null) {
     this.unit = erg.unit!;
+    this.day = editing ? null : new LogDay();
     this.distanceUnit = store.distanceUnit;
     this.columns = columnsFor(this.unit);
     this.caption = new MachineCaption(store, erg.id, machine?.id ?? null, editing !== null);
@@ -174,7 +177,7 @@ export class LapListModel {
       incline: hasIncline(this.unit) ? row.value('incline')! : 0,
       averageHeartRate: row.value('averageHeartRate')!, peakHeartRate: row.value('peakHeartRate')!, machineId,
     });
-    const end = now();
+    const end = this.day?.at ?? 0;
     this.store.write(w => {
       if (this.editing) return w.patch('entry', this.editing.id, fields(this.rows[0]));
       // A second apart, so a block keeps the order it was done in.

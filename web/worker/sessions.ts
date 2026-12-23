@@ -1,32 +1,37 @@
 import { HTTPError, type Env } from './index';
 
 const cookie = '__Host-chalk';
-const day = 86_400_000;
+const hour = 3_600_000, day = 24 * hour;
 /** As long as a browser keeps a cookie at all, and renewed long before that. */
 const lifetime = 400 * day;
 const renewAfter = 30 * day;
+/** How stale "last used" may be. */
+const seenAgainAfter = 6 * hour;
 
-export interface Session { accountID: string; renewed: string | null }
+export interface Session { accountID: string; hash: string; renewed: string | null }
 
-export async function startSession(accountID: string, env: Env): Promise<Response> {
-  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+export async function startSession(accountID: string, device: string, env: Env): Promise<Response> {
+  const token = newToken(), now = Date.now();
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM session WHERE expires_at < ?').bind(Date.now()),
-    env.DB.prepare('INSERT INTO session (token_hash, account_id, expires_at) VALUES (?, ?, ?)')
-      .bind(await hashed(token), accountID, Date.now() + lifetime),
+    env.DB.prepare('DELETE FROM session WHERE expires_at < ?').bind(now),
+    env.DB.prepare('INSERT INTO session (token_hash, account_id, expires_at, name, seen_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await hashed(token), accountID, now + lifetime, device, now),
   ]);
   return Response.json({ account: accountID }, { headers: { 'set-cookie': setCookie(token, lifetime) } });
 }
 export async function sessionOf(request: Request, env: Env): Promise<Session> {
-  const token = tokenIn(request);
+  const token = tokenIn(request), now = Date.now();
   const hash = token && await hashed(token);
   const row = hash && await env.DB
-    .prepare('SELECT account_id, expires_at FROM session WHERE token_hash = ? AND expires_at > ?')
-    .bind(hash, Date.now()).first<{ account_id: string; expires_at: number }>();
-  if (!token || !row) throw new HTTPError(401, 'Sign in first.');
-  if (row.expires_at - Date.now() > lifetime - renewAfter) return { accountID: row.account_id, renewed: null };
-  await env.DB.prepare('UPDATE session SET expires_at = ? WHERE token_hash = ?').bind(Date.now() + lifetime, hash).run();
-  return { accountID: row.account_id, renewed: setCookie(token, lifetime) };
+    .prepare('SELECT account_id, expires_at, seen_at FROM session WHERE token_hash = ? AND expires_at > ?')
+    .bind(hash, now).first<{ account_id: string; expires_at: number; seen_at: number | null }>();
+  if (!token || !hash || !row) throw new HTTPError(401, 'Sign in first.');
+  const isRenewed = row.expires_at - now <= lifetime - renewAfter;
+  if (isRenewed || (row.seen_at ?? 0) < now - seenAgainAfter) {
+    await env.DB.prepare('UPDATE session SET expires_at = ?, name = ?, seen_at = ? WHERE token_hash = ?')
+      .bind(isRenewed ? now + lifetime : row.expires_at, deviceName(request), now, hash).run();
+  }
+  return { accountID: row.account_id, hash, renewed: isRenewed ? setCookie(token, lifetime) : null };
 }
 export async function endSession(request: Request, env: Env): Promise<Response> {
   const token = tokenIn(request);
@@ -34,10 +39,45 @@ export async function endSession(request: Request, env: Env): Promise<Response> 
   return Response.json({}, { headers: { 'set-cookie': setCookie('', 0) } });
 }
 
+// MARK: the account's devices
+
+export interface Device { id: string; name: string | null; seenAt: number | null; isThis: boolean }
+/** Enough of a hash to tell sessions apart, and nothing anyone could sign in with. */
+const idLength = 16;
+
+export async function devicesOf({ accountID, hash }: Session, env: Env): Promise<Device[]> {
+  const { results } = await env.DB
+    .prepare('SELECT token_hash, name, seen_at FROM session WHERE account_id = ? AND expires_at > ? ORDER BY seen_at DESC')
+    .bind(accountID, Date.now()).all<{ token_hash: string; name: string | null; seen_at: number | null }>();
+  return results.map(row => ({
+    id: row.token_hash.slice(0, idLength), name: row.name, seenAt: row.seen_at, isThis: row.token_hash === hash,
+  }));
+}
+/** Signs one device out, or every one but the one that asks. */
+export async function endDevices(id: unknown, { accountID, hash }: Session, env: Env) {
+  if (id === undefined) {
+    await env.DB.prepare('DELETE FROM session WHERE account_id = ? AND token_hash <> ?').bind(accountID, hash).run();
+  } else if (typeof id === 'string' && id.length === idLength) {
+    await env.DB.prepare('DELETE FROM session WHERE account_id = ? AND substr(token_hash, 1, ?) = ?').bind(accountID, idLength, id).run();
+  } else throw new HTTPError(400, 'Not a device Chalk knows.');
+}
+/** `iPhone · Safari`, as far as a browser says. */
+export function deviceName(request: Request): string {
+  const agent = request.headers.get('user-agent') ?? '';
+  const first = (names: [RegExp, string][]) => names.find(([pattern]) => pattern.test(agent))?.[1];
+  const device = first([
+    [/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows'], [/Linux|CrOS/, 'Linux'],
+  ]);
+  const browser = first([[/Edg/, 'Edge'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]);
+  // An app on the home screen names no browser.
+  return [device ?? 'Unknown device', browser].filter(Boolean).join(' · ');
+}
+
 const setCookie = (token: string, age: number) =>
   `${cookie}=${token}; Path=/; Max-Age=${age / 1000}; HttpOnly; Secure; SameSite=Strict`;
 const tokenIn = (request: Request) =>
   request.headers.get('cookie')?.split('; ').find(c => c.startsWith(`${cookie}=`))?.slice(cookie.length + 1) || null;
 const hex = (bytes: Uint8Array) => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+export const newToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export const hashed = async (text: string) =>
   hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));

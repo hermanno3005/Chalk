@@ -1,9 +1,13 @@
 import type { Backup } from '../domain/backup';
 import { decodeBackup, encodeBackup } from '../domain/backup';
-import { shortDate } from '../domain/dates';
+import { fromMillis, shortDate } from '../domain/dates';
 import { clearedNotice, goalOn, type EnduranceGoal, type Scope } from '../domain/goals';
-import { isALift, type Entry, type Exercise, type Machine } from '../domain/graph';
-import { collections, noGoal, type DistanceUnit, type ErgUnit, type WeightUnit } from '../domain/rows';
+import { buildGraph, isALift, type Entry, type Exercise, type Machine } from '../domain/graph';
+import {
+  collections, entryRow, exerciseRow, machineRow, noGoal,
+  type Collection, type DistanceUnit, type ErgUnit, type Rows, type WeightUnit,
+} from '../domain/rows';
+import { zonesFrom } from '../domain/zones';
 import { count, entriesText, listed, plural } from '../domain/text';
 import { convertSpeed, convertWeight, distanceName, speedSymbol } from '../domain/units';
 import type { Store } from '../store/store';
@@ -84,6 +88,22 @@ export function changeErgUnit(store: Store, erg: Exercise, unit: ErgUnit): strin
 export const makeBackup = (store: Store, madeAt?: number) => encodeBackup(store.graph, {
   heartRateZones: store.zones, weightUnit: store.weightUnit, distanceUnit: store.distanceUnit,
 }, madeAt);
+
+/** A row as a nightly backup keeps it. */
+export type KeptRow = [Collection, Rows[Collection]];
+/** A nightly backup as the file it would have been, so there is one way to restore. */
+export function fileOf(rows: KeptRow[], madeAt: number): string {
+  const all = <C extends Collection>(collection: C) => rows.filter(([c]) => c === collection).map(([, row]) => row as Rows[C]);
+  const settings = new Map(all('setting').map(row => [row.id, row.value]));
+  const graph = buildGraph({
+    group: all('group'), gym: all('gym'), exercise: all('exercise').map(exerciseRow), machine: all('machine').map(machineRow),
+    entry: all('entry').map(entryRow), alias: all('alias'),
+  });
+  return encodeBackup(graph, {
+    heartRateZones: zonesFrom(settings.get('heartRateZones')), weightUnit: settings.get('weightUnit') === 'lb' ? 'lb' : 'kg',
+    distanceUnit: settings.get('distanceUnit') === 'mi' ? 'mi' : 'km',
+  }, fromMillis(madeAt));
+}
 
 interface Counts { entries: number; exercises: number; ergs: number; gyms: number }
 function countsText({ entries, exercises, ergs, gyms }: Counts): string {

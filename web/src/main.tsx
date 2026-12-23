@@ -5,8 +5,10 @@ import { Sync } from './store/sync';
 import './styles.css';
 import { App, Broken } from './ui/app';
 import { open } from './ui/session';
+import { keepUpToDate } from './update';
 
 const root = document.getElementById('app')!;
+let settled = async () => {};
 try {
   const store = await Store.open(await LocalDB.open(), localStorage);
   store.onReset = () => location.assign('/');
@@ -14,13 +16,14 @@ try {
   open({ store, sync });
   render(<App />, root);
   sync.start();
+  settled = () => store.settled();
   // Asks the browser not to clear the record when space runs short.
   void navigator.storage?.persist?.();
 } catch (error) {
   console.error(error);
   render(<Broken detail="Chalk couldn't open its record on this device. A private window can't keep one." />, root);
 }
-if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js');
+if (import.meta.env.PROD) keepUpToDate(settled);
 
 // The part of the page the keyboard leaves free, which sheets stay in.
 const viewport = window.visualViewport;

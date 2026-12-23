@@ -8,7 +8,8 @@ import type { SyncState } from '../store/sync';
 import { signIn, signOut } from './account';
 import { PickerRow, Section } from './form';
 import { Icon } from './icons';
-import { alert, BarButton, cancelButton, CancelButton, inform, Sheet, useDismiss } from './overlay';
+import { alert, BarButton, cancelButton, CancelButton, inform, present, Sheet, useDismiss } from './overlay';
+import { DevicesSheet, KeptBackupsSheet, ReaderSheet } from './kept';
 import { pickBackup, saveBackup } from './restore';
 import { goHome } from './route';
 import { useStore, useSync } from './session';
@@ -75,11 +76,15 @@ export function SettingsSheet() {
         >
           <button type="button" class="row action" onClick={() => void saveBackup()}><Icon name="share" />Make a backup</button>
           <button type="button" class="row action" onClick={pickBackup}><Icon name="restore" />Restore from a backup…</button>
+          <OpensRow label="Nightly backups" onOpen={() => present(<KeptBackupsSheet />)} />
         </Section>
         <AccountSection />
       </div>
     </Sheet>
   );
+}
+function OpensRow({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return <button type="button" class="row labeled" onClick={onOpen}><span>{label}</span><Icon name="right" class="small" /></button>;
 }
 function SaveZones({ isDisabled, save }: { isDisabled: boolean; save: () => void }) {
   const dismiss = useDismiss();
@@ -122,6 +127,8 @@ function AccountSection() {
       {sync.state === 'signedOut' && (
         <button type="button" class="row action" disabled={isBusy} onClick={() => use(signIn)}><Icon name="person" />Sign in again</button>
       )}
+      <OpensRow label="Devices" onOpen={() => present(<DevicesSheet />)} />
+      <OpensRow label="Access for Claude" onOpen={() => present(<ReaderSheet />)} />
       <button type="button" class="row action" onClick={askToLeave}><Icon name="signOut" />Sign out</button>
     </Section>
   );

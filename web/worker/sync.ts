@@ -60,7 +60,7 @@ export async function sync(body: Record<string, unknown>, session: Session, env:
       collection: row.collection, id: row.id, data: row.data === null ? null : JSON.parse(row.data), changedAt: row.changed_at,
     })),
   };
-  return Response.json(answer, session.renewed ? { headers: { 'set-cookie': session.renewed } } : undefined);
+  return Response.json(answer);
 }
 
 function readChanges(value: unknown): Change[] {

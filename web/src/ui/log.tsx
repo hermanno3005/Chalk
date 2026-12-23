@@ -5,7 +5,7 @@ import type { Cell, LapListModel } from '../models/lap-list';
 import type { LogSheetModel, MachineCaption } from '../models/log-sheet';
 import { Icon } from './icons';
 import { alert, BarButton, CancelButton, Sheet, useDismiss } from './overlay';
-import { GiantNumber, GoalDonut, keyOf, Keypad, MachineCaptionButton, machinePicker, nameMachine, NumberInput, numberKeys, RepsBack } from './parts';
+import { DayPicker, GiantNumber, GoalDonut, keyOf, Keypad, MachineCaptionButton, machinePicker, nameMachine, NumberInput, numberKeys, RepsBack } from './parts';
 import { holdBack } from './route';
 import { useRerender, useStore } from './session';
 
@@ -45,6 +45,7 @@ export function LogSheet({ model, onSaved }: { model: LogSheetModel; onSaved: ()
       <div class="number-header">
         {number.stage === 'weight' && <RepsBack number={number} onChange={rerender} />}
         {dateLabel && <span class="date">{dateLabel}</span>}
+        {model.day && <DayPicker day={model.day} onChange={rerender} />}
       </div>
       <div class="number-middle">
         <CaptionMenu model={model} onSelect={machine => model.select(machine)} onChange={rerender} />
@@ -124,6 +125,7 @@ export function LapListSheet({ model, onSaved }: { model: LapListModel; onSaved?
           ])}
         </div>
         {model.canAddRows && <button type="button" class="lap-add" onClick={act(() => model.addRow())}><Icon name="plus" />Add an entry</button>}
+        {model.day && <DayPicker day={model.day} onChange={rerender} />}
       </div>
       <p class={`lap-line ${line?.isProblem ? 'problem' : ''}`} aria-live="polite" aria-label={line?.spoken}>
         {line?.isProblem && <Icon name="warning" />}{line?.text}

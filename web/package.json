@@ -8,7 +8,7 @@
     "test": "vitest run",
     "e2e": "npm run build && node e2e/run.mjs",
     "db:local": "wrangler d1 migrations apply chalk --local",
-    "deploy": "npm run build && wrangler deploy && wrangler d1 migrations apply chalk --remote",
+    "deploy": "npm run build && (wrangler d1 migrations apply chalk --remote || true) && wrangler deploy && wrangler d1 migrations apply chalk --remote",
     "deploy:bundled": "npm run build && node scripts/deploy-bundled.mjs"
   },
   "dependencies": {

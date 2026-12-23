@@ -6,6 +6,7 @@ import type { Sync } from '../store/sync';
 let session: { store: Store; sync: Sync };
 export const open = (opened: typeof session) => { session = opened; };
 export const theStore = () => session.store;
+export const theSync = () => session.sync;
 
 export function useRerender(): () => void {
   const [, bump] = useReducer((n: number, _: void) => n + 1, 0);

@@ -34,7 +34,7 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
 async function account(id: string, expiresIn = 399 * 86_400_000) {
   await env.DB.prepare('INSERT OR IGNORE INTO account (id, created_at) VALUES (?, 0)').bind(id).run();
   const token = `token-${id}`;
-  await env.DB.prepare('INSERT OR REPLACE INTO session VALUES (?, ?, ?)').bind(await hashed(token), id, Date.now() + expiresIn).run();
+  await env.DB.prepare('INSERT OR REPLACE INTO session (token_hash, account_id, expires_at) VALUES (?, ?, ?)').bind(await hashed(token), id, Date.now() + expiresIn).run();
   return { cookie: `__Host-chalk=${token}` };
 }
 /** A device of its own, signed in and syncing with the worker. */

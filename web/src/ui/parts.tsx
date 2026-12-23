@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { dayField, firstDay, now, type LogDay } from '../domain/dates';
 import type { GoalLine } from '../domain/goals';
 import { machineCaption, machineName, spokenMachineCaption, type Gym, type Machine } from '../domain/graph';
 import type { MenuSection as MachineSection } from '../domain/machine-menu';
@@ -91,6 +92,27 @@ export function numberKeys(number: TwoStageNumber, onChange: () => void, onNext:
 export function RepsBack({ number, onChange }: { number: TwoStageNumber; onChange: () => void }) {
   return (
     <button type="button" class="chip" onClick={() => { number.backToReps(); onChange(); }}><Icon name="left" />{number.repsLabel}</button>
+  );
+}
+
+/** The day it is logged for: said quietly, and the system's own picker when it is touched. */
+export function DayPicker({ day, onChange }: { day: LogDay; onChange: () => void }) {
+  return (
+    <label class="day-picker">
+      <span aria-hidden="true">{day.label}</span><Icon name="upDown" class="small" />
+      <input
+        type="date" aria-label="Day" value={day.field} min={firstDay} max={dayField(now())}
+        onClick={event => { try { event.currentTarget.showPicker(); } catch { /* It opens by itself, or can be typed. */ } }}
+        onChange={event => {
+          const { value } = event.currentTarget;
+          // Half a typed year is a day too, long ago; it is left alone until the rest is there.
+          if (value && value < firstDay) return;
+          day.pick(value);
+          onChange();
+        }}
+        onBlur={event => { event.currentTarget.value = day.field; }}
+      />
+    </label>
   );
 }
 

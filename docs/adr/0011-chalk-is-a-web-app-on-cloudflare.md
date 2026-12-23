@@ -37,7 +37,7 @@ Cloudflare already hosts Hermann's site, so there is no new provider.
   arrives still on the old scale. Sync the other device before converting.
 - **ADR-0001 is retired** with the Swift app. Its rule that identity is a UUID and uniqueness is
   the app's job carries over, because sync needs it for the same reason.
-- **ADR-0010 stands.** The backup file is the same file, byte for byte, and it is how the phone's
+- **ADR-0010 stands**, and ADR-0012 adds nightly backups to it. The backup file is the same file, byte for byte, and it is how the phone's
   history moves over.
 - **Gone with the platform**: Siri, Spotlight, Shortcuts, rep-max cards, haptics and audio
   graphs.

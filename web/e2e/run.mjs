@@ -1,7 +1,7 @@
 // Chalk as it is used: the built app on `wrangler dev`, in a browser with a passkey.
 // `npm run e2e` builds and runs it. SHOTS=<folder> keeps a picture of every screen.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { sampleLibrary } from './sample-library.mjs';
 import { device, launch, serve, setupCode } from './server.mjs';
 
@@ -9,7 +9,7 @@ const shots = process.env.SHOTS, only = process.env.ONLY;
 if (shots) mkdirSync(shots, { recursive: true });
 let taken = 0;
 
-const server = await serve(), browser = await launch(), open = [];
+const server = await serve(Number(process.env.PORT) || undefined), browser = await launch(), open = [];
 const use = async (options, credentials) => {
   const it = await device(browser, server.origin, options, credentials), { page } = it;
   page.setDefaultTimeout(3000);
@@ -476,6 +476,119 @@ try {
     await theirs.button('Sign Out', theirs.alert()).click();
     await seen(theirs.button('Sign in with a passkey'));
     assert.equal(await theirs.page.evaluate(() => fetch('/api/sync', { method: 'POST', body: '{}' }).then(r => r.status)), 401);
+  });
+
+  await test('a set forgotten yesterday is logged for yesterday', async () => {
+    const { page, button } = mine;
+    await button(/^Overhead Press, /).click();
+    await button('Log').click();
+    const day = page.getByLabel('Day', { exact: true }), yesterday = await page.evaluate(() => {
+      const at = new Date();
+      at.setDate(at.getDate() - 1);
+      return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+    });
+    await seen(page.locator('.day-picker', { hasText: 'today' }));
+    await day.fill(yesterday);
+    await seen(page.locator('.day-picker', { hasText: 'yesterday' }));
+    await button('Next').click();
+    await mine.type('99');
+    await mine.shot('another-day');
+    await button('Save').click();
+    await seen(page.locator('.toast', { hasText: 'Logged' }));
+    await page.locator('.fact').first().click();
+    await seen(mine.sheet().getByRole('button', { name: /99 kilograms, .*yesterday/ }));
+    await mine.close('Done');
+    await mine.back();
+    await mine.half('Endurance');
+    await button(/^Rower, /).click();
+    await button('Log').click();
+    await seen(page.locator('.sheet .day-picker', { hasText: 'today' }));
+    await mine.shot('laps-day');
+    await mine.close('Cancel');
+    await mine.back();
+    await mine.half('Strength');
+  });
+
+  await test('a nightly backup is listed, and restored after asking', async () => {
+    const { page, button } = mine;
+    await mine.synced();
+    assert.equal(await page.evaluate(() => fetch('/api/backups/make', { method: 'POST', body: '{}' }).then(r => r.status)), 200);
+    await button(/^Leg Curl, /).click();
+    await mine.overflow('Delete exercise');
+    await button('Delete', mine.alert()).click();
+    await gone(page.locator('.detail'));
+    await mine.synced();
+    await mine.overflow('Settings…');
+    await button('Nightly backups').click();
+    await mine.shot('nightly-backups');
+    await button(/^Today · .*Restores this backup$/, mine.sheet()).first().click();
+    await seen(mine.alert().getByText(/^This replaces/));
+    await button('Restore', mine.alert()).click();
+    await seen(button(/^Leg Curl, /));
+    await gone(page.locator('.sheet'));
+    // What it replaced was put aside first.
+    await mine.synced();
+    assert.equal((await page.evaluate(() => fetch('/api/backups', { method: 'POST', body: '{}' }).then(r => r.json()))).backups.length, 3);
+  });
+
+  await test('a device is signed out from another', async () => {
+    const { page, button } = mine, lost = await use({}, await mine.passkeys());
+    await lost.button('Sign in with a passkey').click();
+    await seen(lost.button('Log again'));
+    await mine.overflow('Settings…');
+    await button('Devices').click();
+    await seen(page.getByText('this device'));
+    await mine.shot('devices');
+    await button('Sign out everywhere else').click();
+    await button('Sign Out', mine.alert()).click();
+    await gone(button('Sign out everywhere else'));
+    await mine.close('Done');
+    await mine.close('Cancel');
+    await lost.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await seen(lost.page.locator('.signed-out'));
+  });
+
+  await test('a read-only link is made, answers, and is turned off', async () => {
+    const { page, button } = mine;
+    await mine.overflow('Settings…');
+    await button('Access for Claude').click();
+    await button('Make a link').click();
+    const link = await page.locator('.row.link').innerText();
+    await mine.shot('access');
+    const ask = () => fetch(link, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'training_overview' } }) });
+    const { exercises } = JSON.parse((await (await ask()).json()).result.content[0].text);
+    assert(exercises.some(e => e.name === 'Bench Press' && e.repMaxes[1] > 0));
+    await button('Turn off').click();
+    await button('Turn Off', mine.alert()).click();
+    await seen(button('Make a link'));
+    assert.equal((await ask()).status, 404);
+    await mine.close('Done');
+    await mine.close('Cancel');
+  });
+
+  // The files are the server's own, so only the usual way of running it can change one.
+  if (!process.env.BUNDLED) await test('a newer version is taken on coming back, but not over a sheet', async () => {
+    const { page, button } = mine, file = 'dist/sw.js', kept = readFileSync(file);
+    const isNew = () => page.waitForFunction(() => !window.isOld, null, { timeout: 8000 });
+    const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    try {
+      await page.evaluate(() => { window.isOld = true; });
+      await button('Log again').first().click();
+      writeFileSync(file, `${kept}\n// newer`);
+      const taken = page.evaluate(() => new Promise(done => navigator.serviceWorker.addEventListener('controllerchange', done, { once: true })));
+      for (const start = Date.now(); Date.now() - start < 8000;) {
+        await comeBack();
+        if (await Promise.race([taken.then(() => true), page.waitForTimeout(500).then(() => false)])) break;
+      }
+      await taken;
+      assert.equal(await page.evaluate(() => window.isOld), true);
+      await mine.close('Cancel');
+      await comeBack();
+      await isNew();
+      await seen(button('Log again'));
+    } finally {
+      writeFileSync(file, kept);
+    }
   });
 
   await test('an exercise is deleted, and its address leads home', async () => {

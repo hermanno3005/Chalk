@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { Half } from '../domain/rows';
 import { isErg } from '../domain/graph';
+import { unbrokenAtSlashes } from '../domain/text';
 import { LapListModel } from '../models/lap-list';
 import { assign, groupsOf, lastOf, library, search, ungrouped, type Resume, type Section, type Tile } from '../models/library';
 import { LogSheetModel } from '../models/log-sheet';
@@ -141,7 +142,7 @@ function ResumeCard({ resume: { exercise, text, spoken, ring }, store, onOpen }:
       <button type="button" class="resume-open" aria-label={`${exercise.name}, ${spoken}. Opens this exercise`} onClick={() => onOpen(exercise.id)}>
         <span class="resume-name">{exercise.name}</span>
         <span class="resume-last">
-          <span class="donut-slot">{ring && <GoalDonut {...ring} />}</span><span>{text.replaceAll('/', '/\u2060')}</span>
+          <span class="donut-slot">{ring && <GoalDonut {...ring} />}</span><span>{unbrokenAtSlashes(text)}</span>
         </span>
       </button>
       <button type="button" class="prominent" onClick={logAgain}>Log again</button>

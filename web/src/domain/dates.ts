@@ -23,6 +23,8 @@ const thisYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'shor
 const anyYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const shortDate = (at: Instant) => anyYear.format(toMillis(at));
+const clockTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const timeOfDay = (at: Instant) => clockTime.format(toMillis(at));
 
 export function relativeDay(at: Instant, asOf: Instant = now()): string {
   const days = Math.round((dayStart(asOf) - dayStart(at)) / 86_400);
@@ -31,6 +33,39 @@ export function relativeDay(at: Instant, asOf: Instant = now()): string {
   if (days <= 6) return `${days} days ago`;
   const sameYear = new Date(toMillis(at)).getFullYear() === new Date(toMillis(asOf)).getFullYear();
   return (sameYear ? thisYear : anyYear).format(toMillis(at));
+}
+
+// MARK: the day something is logged on
+
+const pad = (n: number, to = 2) => String(n).padStart(to, '0');
+/** `2026-12-31`, as a date field writes it. */
+export function dayField(at: Instant): string {
+  const day = new Date(toMillis(at));
+  return `${pad(day.getFullYear(), 4)}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+export const firstDay = '2001-01-02';
+
+/**
+ * Today unless an earlier day is picked, for what was forgotten. An earlier day keeps the time it is
+ * now, so sets caught up on one after the other stay in that order.
+ */
+export class LogDay {
+  private picked: string | null = null;
+
+  get at(): Instant {
+    const at = new Date(toMillis(now()));
+    if (this.picked) {
+      const [year, month, day] = this.picked.split('-').map(Number);
+      at.setFullYear(year, month - 1, day);
+    }
+    return fromMillis(at.getTime());
+  }
+  get label() { return relativeDay(this.at); }
+  get field() { return dayField(this.at); }
+  /** Today, a day to come and no day at all are all today. */
+  pick(field: string) {
+    this.picked = /^\d{4}-\d\d-\d\d$/.test(field) && field >= firstDay && field < dayField(now()) ? field : null;
+  }
 }
 
 /** The date's own digits, not a rounding of them, so a backup round-trips to the bit (ADR-0010). */

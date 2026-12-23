@@ -23,12 +23,12 @@ mkdirSync(out, { recursive: true });
 
 /** The rules of `_headers`: a path, then its headers indented under it. */
 const rules = [];
-for (const line of readFileSync('dist/_headers', 'utf8').split('\n').filter(l => l.trim())) {
+for (const line of readFileSync('dist/_headers', 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#'))) {
   if (!/^\s/.test(line)) rules.push({ path: line.trim(), headers: [] });
   else rules.at(-1).headers.push([line.slice(0, line.indexOf(':')).trim(), line.slice(line.indexOf(':') + 1).trim()]);
 }
-const headersOf = file => rules
-  .filter(({ path }) => (path.endsWith('*') ? `/${file}`.startsWith(path.slice(0, -1)) : `/${file}` === path)).flatMap(r => r.headers);
+const headersOf = address => rules
+  .filter(({ path }) => (path.endsWith('*') ? address.startsWith(path.slice(0, -1)) : address === path)).flatMap(r => r.headers);
 
 const imports = [], entries = [];
 files.forEach((file, i) => {
@@ -36,12 +36,13 @@ files.forEach((file, i) => {
   if (!type) throw new Error(`No content type is known for ${file}.`);
   copyFileSync(`dist/${file}`, `${out}/${i}.asset`);
   imports.push(`import file${i} from './${i}.asset';`);
+  const address = file === 'index.html' ? '/' : `/${file}`;
   const headers = Object.fromEntries([
     ['content-type', type], ['cache-control', 'public, max-age=0, must-revalidate'],
     ['etag', `"${createHash('sha256').update(readFileSync(`dist/${file}`)).digest('hex').slice(0, 32)}"`],
-    ...headersOf(file).map(([name, value]) => [name.toLowerCase(), value]),
+    ...headersOf(address).map(([name, value]) => [name.toLowerCase(), value]),
   ]);
-  entries.push(`  ${JSON.stringify(file === 'index.html' ? '/' : `/${file}`)}: { body: file${i}, headers: ${JSON.stringify(headers)} },`);
+  entries.push(`  ${JSON.stringify(address)}: { body: file${i}, headers: ${JSON.stringify(headers)} },`);
 });
 writeFileSync(`${out}/index.js`, `${imports.join('\n')}
 import worker from '../../worker/index.ts';
@@ -58,7 +59,7 @@ const ASSETS = {
     return new Response(isKnown || request.method === 'HEAD' ? null : body, { status: isKnown ? 304 : 200, headers });
   },
 };
-export default { fetch: (request, env, context) => worker.fetch(request, { ...env, ASSETS }, context) };
+export default { ...worker, fetch: (request, env, context) => worker.fetch(request, { ...env, ASSETS }, context) };
 `);
 
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
@@ -69,12 +70,17 @@ config.rules = [{ type: 'Data', globs: ['**/*.asset'], fallthrough: true }];
 for (const database of config.d1_databases) database.migrations_dir = '../../migrations';
 writeFileSync(`${out}/wrangler.json`, JSON.stringify(config, null, 2));
 
+const run = command =>
+  spawnSync('node_modules/.bin/wrangler', [...command, '--config', `${out}/wrangler.json`], { stdio: 'inherit' }).status;
 const wrangler = (...command) => {
-  const { status } = spawnSync('node_modules/.bin/wrangler', [...command, '--config', `${out}/wrangler.json`], { stdio: 'inherit' });
+  const status = run(command);
   if (status !== 0) process.exit(status ?? 1);
 };
+const migrate = ['d1', 'migrations', 'apply', 'chalk', '--remote'], isReal = !args.includes('--dry-run');
 if (args.includes('--dev')) wrangler('dev', ...args.filter(a => a !== '--dev'));
 else {
+  // The new version may need its tables. The very first deploy is what makes the database, so there this one fails.
+  if (isReal) run(migrate);
   wrangler('deploy', ...args);
-  if (!args.includes('--dry-run')) wrangler('d1', 'migrations', 'apply', 'chalk', '--remote');
+  if (isReal) wrangler(...migrate);
 }
