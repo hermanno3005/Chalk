@@ -1,4 +1,4 @@
-// The library the App Store screenshots were taken over (Chalk/Chalk/Screenshots/ScreenshotLibrary.swift),
+// The library the App Store screenshots were taken over (archive/ios/Chalk/Chalk/Screenshots/ScreenshotLibrary.swift),
 // as a backup: half a year of lifting and erg training. Every number is worked out from the day, never random.
 const zones = [128, 145, 158, 170], count = 182;
 const repCounts = [5, 8, 3, 10, 6, 12, 2, 8, 4, 5, 1, 10, 7, 9, 11, 6];

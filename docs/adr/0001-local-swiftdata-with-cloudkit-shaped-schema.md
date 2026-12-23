@@ -1,5 +1,7 @@
 # Local-only SwiftData, with a CloudKit-shaped schema
 
+> Retired by [ADR-0011](0011-chalk-is-a-web-app-on-cloudflare.md): it holds only for the archived iPhone app.
+
 Chalk is sideloaded from Xcode under free provisioning, and CloudKit requires a paid
 Apple Developer Program membership — as do iCloud Documents and key-value storage, so
 there is no free fallback. v1 therefore ships local-only

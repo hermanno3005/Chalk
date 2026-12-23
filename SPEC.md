@@ -3,7 +3,9 @@
 > **Chalk is now a web app** ([ADR-0011](docs/adr/0011-chalk-is-a-web-app-on-cloudflare.md)), in `web/`. Its
 > words, derivations, screens and look are still the ones specified here. What no longer holds is the platform:
 > *One device. No backend, no accounts* in §1, the App Store posture of §15, SwiftData, Siri, Spotlight,
-> Shortcuts, rep-max cards, haptics and audio graphs.
+> Shortcuts, rep-max cards, haptics and audio graphs. The iPhone app is archived in
+> [`archive/ios/`](archive/ios/README.md); every path below that starts with `Chalk/`, `ChalkTests/`, `scripts/` or
+> `docs/store-listing/` is found there.
 >
 > Added since, on the web only:
 >
