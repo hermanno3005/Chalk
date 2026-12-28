@@ -7,17 +7,15 @@ import {
 } from './graph';
 import { modelOf } from './name-match';
 import { entriesInScope, machinesByRecency } from './recency';
-import { bestAtLeast } from './rep-max-curve';
+import { bestAtLeast, repMaxCurve } from './rep-max-curve';
 import type { DistanceUnit, WeightUnit } from './rows';
 import { repsText } from './text';
-import { hasIncline, roundedIncline, spokenWeight, writeWeight } from './units';
+import { hasIncline, loadText, roundedIncline, spokenLoad } from './units';
 import { zoneLine } from './zone-line';
 import { zoneOf, type Zones } from './zones';
 
 /** What another machine of the same exercise says, shown where this one has nothing yet. */
 export interface Hint { text: string; spoken: string }
-export const emptyStateLine = (hint: Hint) => `No entries here — ${hint.text}`;
-export const spokenEmptyStateLine = (hint: Hint) => `No entries here. ${hint.spoken}`;
 
 const hintReps = 5;
 const siblingOf = (exercise: Exercise, machine: Machine | null) =>
@@ -28,11 +26,17 @@ export function machineHint(
 ): Hint | null {
   if (!isGymBound(exercise) || here.some(isALift)) return null;
   const sibling = siblingOf(exercise, machine);
-  const best = sibling && bestAtLeast(hintReps, sibling.entries);
-  if (!sibling || best === null) return null;
+  if (!sibling) return null;
+  const { mostReps } = repMaxCurve(sibling.entries);
+  if (mostReps !== null) {
+    const text = `${repsText(mostReps)} on ${machineName(sibling)}`;
+    return { text, spoken: text };
+  }
+  const best = bestAtLeast(hintReps, sibling.entries);
+  if (best === null) return null;
   return {
-    text: `${writeWeight(best, unit)} × ${hintReps} on ${machineName(sibling)}`,
-    spoken: `${spokenWeight(best, unit)} for ${repsText(hintReps)} on ${machineName(sibling)}`,
+    text: `${loadText(best, unit)} × ${hintReps} on ${machineName(sibling)}`,
+    spoken: `${spokenLoad(best, unit)} for ${repsText(hintReps)} on ${machineName(sibling)}`,
   };
 }
 

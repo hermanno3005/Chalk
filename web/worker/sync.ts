@@ -25,7 +25,7 @@ export async function sync(body: Record<string, unknown>, door: Door, env: Env):
   const changes = readChanges(body.changes);
 
   const ask = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(door.hash, door.now, account, ...values);
-  const rev = ask(`SELECT rev FROM account WHERE id = ${mine}`);
+  const rev = ask(`SELECT rev, is_owner FROM account WHERE id = ${mine}`);
   const statements = [door.look, rev];
   if (changes.length) {
     statements.push(
@@ -49,7 +49,7 @@ export async function sync(body: Record<string, unknown>, door: Door, env: Env):
   const results = await env.DB.batch(statements);
   const session = await door.enter(results[0].results[0]);
   if (account !== session.accountID) throw new HTTPError(409, 'This device holds another account.');
-  const before = (results[1].results[0] as { rev: number }).rev;
+  const { rev: before, is_owner: isOwner } = results[1].results[0] as { rev: number; is_owner: number };
   const after = (results[results.length - 2].results[0] as { rev: number }).rev;
   let rows = results[results.length - 1].results as unknown as RecordRow[];
 
@@ -64,6 +64,7 @@ export async function sync(body: Record<string, unknown>, door: Door, env: Env):
     reset: (cursor as number) > before,
     cursor: more ? rows[rows.length - 1].rev : after,
     more,
+    isOwner: isOwner === 1,
     changes: rows.map(row => ({
       collection: row.collection, id: row.id, data: row.data === null ? null : JSON.parse(row.data), changedAt: row.changed_at,
     })),

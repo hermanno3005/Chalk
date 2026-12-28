@@ -15,7 +15,7 @@ Cloudflare already hosts Hermann's site, so there is no new provider.
 - **A passkey signs you in.** There is no password and no mail. A setup code, held as a Worker
   secret, is what lets a first passkey be made, or a new one when every passkey is lost.
 - **One account today, more later.** Every row carries its account. Nothing else is built for
-  other people: no sign-up, no sharing, no roles.
+  other people: no sign-up, no sharing, no roles. (Amended by ADR-0014: people join by invite.)
 
 ## Considered options
 

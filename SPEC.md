@@ -19,6 +19,14 @@
 > - **No explanations.** Screens carry labels, values, warnings and errors, but no sentence that says how something
 >   works. This replaces every section footer and empty-state line named below, §7.3's and §13's one-line tests
 >   included. Questions asked before something is lost or rewritten still say what it costs.
+> - **Bodyweight.** 0 kg can be logged and set as a goal; blank still can't. It replaces `weight > 0` in §6.7 and
+>   for goals, and the words for it are in `CONTEXT.md` (**Bodyweight**, **Most reps**).
+> - **People**, whom the owner invites, and **Privacy** and **Delete account**, under *Account* in Settings
+>   ([ADR-0014](docs/adr/0014-people-join-chalk-by-invite.md)).
+> - **A wide screen** has the library on the left and an exercise on the right: the one opened, else the one logged
+>   last.
+> - **Settings keeps a change as it is made** and has only *Done*. Four zones that make no sense together are not kept.
+> - **Nothing moves for longer than 0.2 s**, and nothing waits for it. This replaces every longer duration below.
 > - **Darker greys** than §15.4's prototype, so every grey word reaches 4.5:1. The goal's orange is unchanged.
 
 This is the build-ready spec. It is the output of [the wayfinding map](https://github.com/hermanno3005/Chalk/issues/1)

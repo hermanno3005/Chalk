@@ -4,7 +4,7 @@ import type { Store } from './store';
 const batchSize = 500;
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'signedOut' | 'failed';
-export interface SyncAnswer { cursor: number; more: boolean; reset: boolean; changes: Omit<StoredRow, 'pending'>[] }
+export interface SyncAnswer { cursor: number; more: boolean; reset: boolean; isOwner: boolean; changes: Omit<StoredRow, 'pending'>[] }
 
 /** Keeps the device and the account the same, whenever there is a connection. */
 export class Sync {
@@ -63,15 +63,20 @@ export class Sync {
     const { store } = this;
     if (!store.accountID) return;
     this.show('syncing');
+    // The first time, the pages are held back until the record is whole: half of one has no units, or the wrong exercise on top.
+    let cursor = store.cursor;
+    const isFirst = cursor === null, held: SyncAnswer['changes'] = [];
     try {
       for (let more = true; more;) {
         const account: string | null = store.accountID;
-        const sent = store.pending(batchSize);
+        const isReading = isFirst && store.cursor === null;
+        if (!isReading) cursor = store.cursor;
+        const sent = isReading ? [] : store.pending(batchSize);
         const response = await this.request('/api/sync', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            account, cursor: store.cursor ?? 0,
+            account, cursor: cursor ?? 0,
             changes: sent.map(({ collection, id, data, changedAt }) => ({ collection, id, data, changedAt })),
           }),
         });
@@ -79,7 +84,13 @@ export class Sync {
         if (!response.ok) return this.show('failed');
         const answer = await response.json() as SyncAnswer;
         if (store.accountID !== account) return;
-        if (answer.reset) await store.offerEverything();
+        store.isOwner = answer.isOwner;
+        if (isReading) {
+          held.push(...answer.changes);
+          cursor = answer.cursor;
+          if (answer.more) continue;
+          await store.receive([], held, answer.cursor);
+        } else if (answer.reset) await store.offerEverything();
         else await store.receive(sent, answer.changes, answer.cursor);
         // Fewer are waiting now.
         if (sent.length) this.tell();

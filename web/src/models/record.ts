@@ -8,8 +8,8 @@ import {
   type Collection, type DistanceUnit, type ErgUnit, type Rows, type WeightUnit,
 } from '../domain/rows';
 import { zonesFrom } from '../domain/zones';
-import { count, entriesText, listed, plural } from '../domain/text';
-import { convertSpeed, convertWeight, distanceName, speedSymbol } from '../domain/units';
+import { count, entriesText, listed, plural, weightText } from '../domain/text';
+import { convertSpeed, convertWeight, distanceName, speedSymbol, writeWeight } from '../domain/units';
 import type { Store } from '../store/store';
 import { patchScope } from './kind-change';
 
@@ -22,7 +22,7 @@ function written(store: Store, change: UnitChange): { entries: Entry[]; goals: S
   const { exercises, machines, entries } = store.graph;
   const scopes: Scope[] = [...exercises.values(), ...machines.values()];
   if (change.of === 'weights') {
-    return { entries: [...entries.values()].filter(isALift), goals: scopes.filter(s => s.goalWeight !== null) };
+    return { entries: [...entries.values()].filter(e => isALift(e) && e.weight > 0), goals: scopes.filter(s => (s.goalWeight ?? 0) > 0) };
   }
   const ofSpeed = (e: Exercise) => e.unit === 'speed';
   return {
@@ -34,13 +34,18 @@ export function isWritten(store: Store, change: UnitChange) {
   const { entries, goals } = written(store, change);
   return entries.length + goals.length > 0;
 }
+const otherWeight = (unit: WeightUnit) => (unit === 'kg' ? 'lb' : 'kg');
+const otherDistance = (unit: DistanceUnit) => (unit === 'km' ? 'mi' : 'km');
+/** What both choices do to one number, which says it sooner than words do. */
 export function unitChangeText(change: UnitChange) {
   const name = change.of === 'weights' ? change.to : distanceName(change.to);
-  const symbol = change.of === 'weights' ? change.to : speedSymbol(change.to);
-  const noun = change.of === 'weights' ? 'weight' : 'speed';
+  const [from, relabelled, converted] = change.of === 'weights'
+    ? [writeWeight(100, otherWeight(change.to)), writeWeight(100, change.to), writeWeight(convertWeight(100, otherWeight(change.to), change.to), change.to)]
+    : [10, 10, convertSpeed(10, otherDistance(change.to), change.to)]
+      .map((speed, i) => `${weightText(speed)} ${speedSymbol(i ? change.to : otherDistance(change.to))}`);
   return {
     title: `Write ${change.of} in ${name}?`,
-    message: `Relabel if you picked the wrong unit: every ${noun} and goal keeps its number and is written in ${symbol} instead. Convert if your gym uses ${symbol}: every ${noun} and goal is rewritten in ${symbol}.`,
+    message: `Relabel: ${from} becomes ${relabelled}\nConvert: ${from} becomes ${converted}`,
     relabel: `Relabel as ${name}`, convert: `Convert to ${name}…`, convertTitle: `Convert ${change.of} to ${name}?`,
   };
 }

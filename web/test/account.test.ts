@@ -174,6 +174,9 @@ describe('the read-only link', () => {
     f.log(bench, 5, 100);
     f.log(bench, 3, 110);
     f.log(f.machine(press, f.gym('Riverside'), 'Hammer'), 8, 200);
+    const pullUp = f.exercise('Pull-up');
+    f.log(pullUp, 16, 0);
+    f.goal(pullUp, { goalReps: 20, goalWeight: 0 });
     await sync();
     const { link } = await answer('/api/reader/new', {}, cookie);
     expect(link).toMatch(/^https:\/\/chalk\.test\/mcp\/[0-9a-f]{64}$/);
@@ -184,6 +187,7 @@ describe('the read-only link', () => {
     expect(units.weight).toBe('kg');
     expect(exercises[0]).toMatchObject({ name: 'Bench', half: 'strength', entries: 2, repMaxes: { 1: 110, 3: 110, 4: 100, 5: 100 } });
     expect(exercises[1].machines).toMatchObject([{ machine: 'Hammer', gym: 'Riverside', entries: 1 }]);
+    expect(exercises[2]).toMatchObject({ name: 'Pull-up', entries: 1, mostReps: 16, goal: { reps: 20, weight: 0, current: 16, isReached: false } });
     expect(await call(link, 'training_entries', { exercise: 'bench', limit: 1 })).toMatchObject({ count: 2, shown: 1, entries: [{ exercise: 'Bench', unit: 'kg' }] });
     expect((await call(link, 'training_entries', { to: '2020-01-01' })).count).toBe(0);
     expect(await call(link, 'training_entries', { exercise: 'Squat' })).toMatch(/no exercise of that name/);

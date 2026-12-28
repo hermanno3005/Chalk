@@ -42,6 +42,18 @@ The heaviest weight you have proven at a given rep count, derived from your entr
 and never stored. Written `best[n]`.
 _Avoid_: PR, personal record, 1RM (as a stored value), max
 
+**Bodyweight**:
+What a strength entry is at when its weight is zero: nothing was loaded but yourself. It is written
+as its reps alone, `24 reps`, and zero is typed, never assumed from a blank. Chalk doesn't know what
+you weigh, so it is a load like any other and never a number of kilograms.
+_Avoid_: Unweighted, no weight, 0 kg, assisted
+
+**Most reps**:
+The highest rep count on a scope whose every entry is at bodyweight, derived and never stored. It
+stands where the rep-max does, since the weight there is always the same. One loaded entry and the
+scope has a strength curve instead, on which bodyweight is the lowest step.
+_Avoid_: Rep record, max reps, endurance
+
 **Monotonic backfill**:
 The rule that derives every rep-max: `best[n] = max(weight) where reps >= n`. A lift
 at 5 reps proves the same weight at 1 through 4, so it floors them too.
@@ -72,7 +84,8 @@ _Avoid_: Owner, context, level
 
 **Ghost curve**:
 A see-through Epley projection drawn behind the strength curve, showing headroom you
-have not yet demonstrated. Guidance only — never a rep-max, never stored, never
+have not yet demonstrated. Absent once a scope holds an entry at bodyweight, since what was really
+lifted isn't known. Guidance only — never a rep-max, never stored, never
 presented as something you have lifted.
 _Avoid_: Estimated max, projected 1RM, target
 
@@ -213,9 +226,21 @@ _Avoid_: Backup, upload, refresh, merge
 _Not_: a **restore**, which replaces everything, and which then syncs like any other change.
 
 **Account**:
-The owner of one record, reached by signing in with a passkey. There is one today. The current
-gym and the half on screen belong to a device, not to it.
+What one record belongs to, reached by signing in with a passkey. Each person has their own, and
+none can see another's. Its person can delete it, which takes the record and its nightly backups
+along. The current gym and the half on screen belong to a device, not to it.
 _Avoid_: User, profile, login
+
+**Owner**:
+The one account that can invite people and remove them. It sees each person's name and when they
+last used Chalk, never their record. It is the only account that can't be deleted.
+_Avoid_: Admin, host, superuser
+
+**Invite**:
+A link the owner makes for one named person, good once and for seven days. It makes that person an
+account with a passkey, or, made again for someone who lost theirs, a new passkey for the account
+they have.
+_Avoid_: Sign-up, registration, setup code, share link
 
 **Device**:
 A browser or home screen app that is signed in to your account. Settings lists them, and any of
@@ -229,15 +254,15 @@ nothing. An account has one or none, and a new one ends the old.
 _Avoid_: API key, token, integration, share link
 
 **Setup code**:
-The secret that lets a passkey be made for the account when no passkey can sign in: the first
-time, or after losing every one.
+The secret that lets a passkey be made for the owner's account when no passkey can sign in: the
+first time, or after losing every one. Everyone else has an **invite**.
 _Avoid_: Password, invite, recovery key
 
 ### What you're heading toward
 
 **Goal**:
 A number you have named and not yet held, on one scope — at most one, replaced rather than
-added to. In strength it is a weight at a rep count; in endurance it is a point on the zone
+added to. In strength it is a weight at a rep count, or at bodyweight the rep count alone; in endurance it is a point on the zone
 line, an intensity at a duration in a zone, and at an incline on a speed erg. The only
 number Chalk stores that is not something you performed, and its job is motivation: it
 never tells you what to load or set. An endurance goal holds a zone, not a heart rate, so
@@ -255,7 +280,8 @@ _Avoid_: Achieved, hit, completed, retired, `reachedAt`
 
 **Gap**:
 The distance between what you have and your goal, in the goal's own unit — the weight
-between your curve and your goal in strength, `goal weight − best[reps]`, and the
+between your curve and your goal in strength, `goal weight − best[reps]`, or the reps still
+missing when the goal is at bodyweight, and the
 intensity between the point and the goal in endurance, the other way round on a split.
 The number the whole feature exists to show; a reached goal has none. With nothing logged,
 a strength gap is the entire weight, and an endurance goal has no gap at all — it is not

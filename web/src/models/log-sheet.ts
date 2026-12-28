@@ -5,11 +5,11 @@ import { machineHint, type Hint } from '../domain/hints';
 import { machineMenu, type MenuSection } from '../domain/machine-menu';
 import { matchOnCreate } from '../domain/name-match';
 import { entriesInScope } from '../domain/recency';
-import { bestAtLeast } from '../domain/rep-max-curve';
+import { bestAtLeast, repMaxCurve } from '../domain/rep-max-curve';
 import { entryRow } from '../domain/rows';
 import { repsText } from '../domain/text';
 import { TwoStageNumber } from '../domain/two-stage-number';
-import { writeWeight } from '../domain/units';
+import { loadText, writeWeight } from '../domain/units';
 import type { Store, Write } from '../store/store';
 import { createMachine } from './kind-change';
 
@@ -106,17 +106,22 @@ export class LogSheetModel {
         kind: 'goal', text: `Reaches your goal of ${this.goal.text}`, spoken: `Reaches your goal of ${spokenGoal(this.goal, weightUnit)}`,
       };
     }
+    const { mostReps } = repMaxCurve(this.entries);
+    if (mostReps !== null && !weight) {
+      if (weight === null || reps < mostReps) return measured(`Your best is ${repsText(mostReps)}`);
+      return measured(reps === mostReps ? 'Matches your best' : `Beats your best by ${repsText(reps - mostReps)}`);
+    }
     const best = bestAtLeast(reps, this.entries);
     if (best === null) {
-      if (this.hint) return { kind: 'hint', text: `No history here — ${this.hint.text}`, spoken: `No history here. ${this.hint.spoken}` };
+      if (this.hint) return { kind: 'hint', text: this.hint.text, spoken: this.hint.spoken };
       return measured(`First entry at ${repsText(reps)}`);
     }
-    const lifted = weight ?? 0;
-    if (lifted > best) return measured(`Beats your ${reps}-rep best by ${writeWeight(lifted - best, weightUnit)}`);
-    if (lifted === best) return measured(`Matches your ${reps}-rep best`);
-    return measured(`Your ${reps}-rep best is ${writeWeight(best, weightUnit)}`);
+    if (weight !== null && weight > best) return measured(`Beats your ${reps}-rep best by ${writeWeight(weight - best, weightUnit)}`);
+    if (weight === best) return measured(`Matches your ${reps}-rep best`);
+    return measured(`Your ${reps}-rep best is ${loadText(best, weightUnit)}`);
   }
-  get canSave() { return this.number.canAdvance && (this.number.weight ?? 0) > 0 && this.caption.resolves; }
+  /** Bodyweight is a zero that was typed; a blank is nothing yet. */
+  get canSave() { return this.number.canAdvance && this.number.weight !== null && this.caption.resolves; }
 
   select(machine: Machine) { if (this.caption.select(machine)) this.reseed(); }
   createMachine(gym: Gym, name: string | null) { if (this.caption.create(gym, name)) this.reseed(); }

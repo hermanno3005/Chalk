@@ -7,6 +7,9 @@ const changed = () => { for (const listener of [...listeners]) listener(); };
 const pathOf = (exerciseID: string | null) => (exerciseID ? `/exercise/${exerciseID}` : '/');
 const read = () => /^\/exercise\/([0-9A-Fa-f-]+)$/.exec(location.pathname)?.[1] ?? null;
 let shown = read();
+/** What an invite's link carries, after the `#`. */
+const readInvite = () => (location.pathname === '/join' ? location.hash.slice(1) : null);
+let invite = readInvite();
 
 /** Asks before going back would throw away what was typed. */
 let holding: (() => void) | null = null;
@@ -19,6 +22,7 @@ addEventListener('popstate', () => {
     return;
   }
   shown = read();
+  invite = readInvite();
   dismissAll();
   changed();
 });
@@ -36,17 +40,17 @@ export function goBack() {
 /** Straight to the library, whatever was open. */
 export function goHome() {
   history.replaceState(null, '', '/');
-  shown = null;
+  shown = invite = null;
   dismissAll();
   changed();
 }
-/** The exercise or erg the address names, or `null` for the library. */
-export function useRoute(): string | null {
+/** The exercise or erg the address names, or `null` for the library; and the invite, if that is what was opened. */
+export function useRoute(): { route: string | null; invite: string | null } {
   const rerender = useRerender();
   // Before anything it leads to can send you elsewhere.
   useLayoutEffect(() => {
     listeners.add(rerender);
     return () => { listeners.delete(rerender); };
   }, []);
-  return shown;
+  return { route: shown, invite };
 }

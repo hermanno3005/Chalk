@@ -104,7 +104,7 @@ export function StrengthChart({ curve, selected, spokenValue, onSelect }: {
   const select = (reps: number) => onSelect(Math.min(lastRep, Math.max(1, Math.round(reps))));
   return (
     <Chart
-      label="Strength curve" spokenValue={spokenValue} domain={[1, lastRep]} padding={[10, 10]} isStepped
+      label="Strength curve" spokenValue={spokenValue} domain={[1, lastRep]} padding={[20, 10]} isStepped
       ticks={[1, 3, 5, 8, 12].map(value => ({ value, label: String(value), isSelected: value === selected }))}
       best={points(curve.best)} ghost={points(curve.ghost)}
       room={(span, high) => Math.max(span * 0.12, high * 0.05, 1)}
@@ -118,7 +118,7 @@ export function ZoneChart({ points, unit, zone, selected, spokenValue, onSelect 
   const sign = hardnessSign(unit);
   return (
     <Chart
-      label={`Zone ${zone} line`} spokenValue={spokenValue} domain={[0, axisEnd]} padding={[20, 16]}
+      label={`Zone ${zone} line`} spokenValue={spokenValue} domain={[0, axisEnd]} padding={[33, 19]}
       ticks={[0, 300, 600, 900, 1200].map(value => ({ value, label: clock(value) }))}
       best={points.map(p => ({ x: p.duration, y: p.intensity * sign }))}
       room={(span, high) => Math.max(span * 0.15, Math.abs(high) * 0.04, step(unit))}

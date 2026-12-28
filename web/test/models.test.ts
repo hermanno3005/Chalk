@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import { goalLine, goalOn, type Scope } from '../src/domain/goals';
-import { emptyStateLine, ergHint, machineHint, spokenEmptyStateLine } from '../src/domain/hints';
+import { ergHint, machineHint } from '../src/domain/hints';
 import { machineMenu } from '../src/domain/machine-menu';
 import { matchOnCreate, matchOnMove, matchOnRename, matchWarning } from '../src/domain/name-match';
 import { gymsByRecency, openingMachine } from '../src/domain/recency';
@@ -74,13 +74,39 @@ describe('log sheet', () => {
     editing.number.advance();
     expect(editing.verdict?.kind).toBe('goal');
   });
+  it('takes a typed zero as bodyweight, and starts there from then on', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    const first = new LogSheetModel(f.store, f.ex(pullUp), null);
+    first.number.reps = 12;
+    expect([typed(first, ''), first.canSave]).toEqual(['First entry at 12 reps', false]);
+    expect([typed(first, '0'), first.canSave, first.save()]).toEqual(['First entry at 12 reps', true, true]);
+    expect(f.entries[0]).toMatchObject({ reps: 12, weight: 0 });
+    const next = (reps: number) => {
+      const model = new LogSheetModel(f.store, f.ex(pullUp), null);
+      model.number.reps = reps;
+      model.number.advance();
+      return model;
+    };
+    expect([next(12).number.mode, next(12).number.weight, next(12).canSave]).toEqual(['steppers', 0, true]);
+    expect([14, 13, 12, 10].map(reps => next(reps).verdict?.text)).toEqual(
+      ['Beats your best by 2 reps', 'Beats your best by 1 rep', 'Matches your best', 'Your best is 12 reps']);
+    const loaded = next(8);
+    loaded.number.step(1);
+    expect(loaded.verdict?.text).toBe('Beats your 8-rep best by 2.5 kg');
+    loaded.save();
+    const back = next(10);
+    keysOf('0').forEach(k => back.number.type(k));
+    expect(back.verdict?.text).toBe('Matches your 10-rep best');
+    keysOf('⌫').forEach(k => back.number.type(k));
+    expect(back.verdict?.text).toBe('Your 10-rep best is bodyweight');
+  });
   it('quotes a sibling where a machine is new, and seeds nothing from it', async () => {
     const f = await Fixture.make(), press = f.exercise('Leg Press', 'gymBound'), gym = f.gym('Fitness X');
     const here = f.machine(press, gym, 'By the window'), sibling = f.machine(press, gym, null, 'Hammer Strength');
     f.log(sibling, 5, 55, days(2));
     const model = new LogSheetModel(f.store, f.ex(press), f.m(here));
     model.number.advance();
-    expect(model.verdict).toMatchObject({ kind: 'hint', text: 'No history here — 55 kg × 5 on Hammer Strength' });
+    expect(model.verdict).toMatchObject({ kind: 'hint', text: '55 kg × 5 on Hammer Strength' });
     expect(model.number.weight).toBeNull();
     model.select(f.m(sibling));
     expect([model.verdict?.text, model.number.weight]).toEqual(['Matches your 5-rep best', 55]);
@@ -203,7 +229,7 @@ describe('lap list', () => {
     expect(model.focus.row).toBe(1);
     model.deleteRow(1);
     model.deleteRow(0);
-    expect([model.rows.length, model.isTouched, model.discardButton]).toEqual([1, true, 'Discard Entry']);
+    expect([model.rows.length, model.isTouched, model.discardQuestion]).toEqual([1, true, 'Discard this entry?']);
   });
   it('saves a block as one entry a row, in the order done', async () => {
     const { f, erg, model } = await open('speed', { intensity: 14.5, incline: 1 });
@@ -261,10 +287,10 @@ describe('erg reading', () => {
     f.interval(erg, { duration: 180, intensity: 16.5, averageHeartRate: 175, date: days(3) });
     f.interval(erg, { duration: 600, intensity: 11, averageHeartRate: 130, date: days(2) });
     f.interval(erg, { duration: 600, intensity: 13.5, averageHeartRate: 150, date: days(1) });
-    const none = read(f, erg, { zone: 4 }).noLine('erg')!;
-    expect([none.title, none.detail]).toEqual(['No Z4 on this erg yet.', '158–169 bpm']);
-    expect(none.quotes.map(q => `Z${q.zone} ${q.clause}`)).toEqual(['Z5 3:00 at 16.5 km/h — too hard', 'Z3 10:00 at 13.5 km/h — too easy']);
-    expect(read(f, erg).noLine('erg')).toBeNull();
+    const none = read(f, erg, { zone: 4 }).noLine!;
+    expect([none.title, none.detail]).toEqual(['No Z4 yet', '158–169 bpm']);
+    expect(none.quotes.map(q => `Z${q.zone} ${q.clause}`)).toEqual(['Z5 3:00 at 16.5 km/h, too hard', 'Z3 10:00 at 13.5 km/h, too easy']);
+    expect(read(f, erg).noLine).toBeNull();
   });
   it('counts what is over 20:00', async () => {
     const { f, erg } = await treadmill();
@@ -295,8 +321,10 @@ describe('hints', () => {
     f.log(old, 5, 200, days(30));
     f.log(recent, 5, 55, days(3));
     const hint = () => machineHint(f.ex(press), f.m(here), 'kg');
-    expect(emptyStateLine(hint()!)).toBe('No entries here — 55 kg × 5 on Hammer Strength');
-    expect(spokenEmptyStateLine(hint()!)).toBe('No entries here. 55 kilograms for 5 reps on Hammer Strength');
+    expect(hint()).toEqual({ text: '55 kg × 5 on Hammer Strength', spoken: '55 kilograms for 5 reps on Hammer Strength' });
+    const bare = f.machine(press, gym, 'Bar');
+    f.log(bare, 24, 0, days(2));
+    expect(hint()?.text).toBe('24 reps on Bar');
     const light = f.machine(press, gym, 'Green');
     f.log(light, 3, 100, days(1));
     expect(hint()).toBeNull();
@@ -310,8 +338,8 @@ describe('hints', () => {
     f.interval(f.machine(erg, f.gym('Urban Gym'), 'technogym run'), { incline: 1, date: days(10) });
     f.interval(f.machine(erg, f.gym('FitX'), 'Matrix T7'), { duration: 600, intensity: 13, averageHeartRate: 150, date: days(1) });
     const hint = ergHint(f.ex(erg), f.m(here), f.store.zones, 'km')!;
-    expect(emptyStateLine(hint)).toBe('No entries here — 6:00 in Z4 at 15.0 km/h · 1 % on technogym run · Urban Gym');
-    expect(spokenEmptyStateLine(hint)).toBe('No entries here. 6 minutes in zone 4 at 15.0 kilometres per hour, 1 percent incline, on technogym run at Urban Gym');
+    expect(hint.text).toBe('6:00 in Z4 at 15.0 km/h · 1 % on technogym run · Urban Gym');
+    expect(hint.spoken).toBe('6 minutes in zone 4 at 15.0 kilometres per hour, 1 percent incline, on technogym run at Urban Gym');
   });
 });
 
@@ -327,6 +355,21 @@ describe('goal sheets', () => {
     };
     expect([line(5, '140'), line(5, '100'), line(8, '90'), line(5, '')]).toEqual(
       ['40 kg above your 5-rep best', 'Already reached — your 5-rep best is 100 kg', 'First goal at 8 reps', null]);
+  });
+  it('sets a rep count where nothing was ever loaded', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    f.log(pullUp, 16, 0);
+    const sheet = new GoalSheetModel(f.store, f.ex(pullUp), 5);
+    sheet.number.step(1);
+    sheet.number.advance();
+    expect([sheet.number.reps, sheet.line?.text, sheet.canSet]).toEqual([17, '1 rep above your best', true]);
+    sheet.number.reps = 16;
+    expect(sheet.line).toMatchObject({ text: 'Already reached — your best is 16 reps', isReached: true });
+    sheet.number.reps = 20;
+    sheet.set();
+    expect(lineOf(f, f.ex(pullUp))).toBe('Goal 20 reps · 4 reps to go');
+    f.log(pullUp, 20, 0);
+    expect(lineOf(f, f.ex(pullUp))).toBe('Goal 20 reps · reached');
   });
   it('names a point on an erg', async () => {
     const f = await Fixture.make(), erg = f.erg('Treadmill', 'speed', 'freeWeight');
@@ -371,7 +414,6 @@ describe('merging machines', () => {
     f.goal(sibling, { goalReps: 3, goalWeight: 150, goalSetAt: days(9) });
     const merge = new MachineMerge(f.m(loser), f.m(sibling), 'km');
     expect(merge.question).toBe('Move 8 entries to Hammer Strength and delete Unlabelled? Your goal of 140 × 5 is kept; 1 other goal is cleared.');
-    expect(merge.detail).toBe('Hammer Strength holds 9 entries afterwards. This cannot be undone.');
     merge.merge(f.store);
     expect(f.m(loser)).toBeUndefined();
     expect(f.m(sibling)).toMatchObject({ goalReps: 5, goalWeight: 140 });
@@ -382,7 +424,6 @@ describe('merging machines', () => {
     f.log(sibling, 5, 100);
     const said = () => new MachineMerge(f.m(loser), f.m(sibling), 'km');
     expect(said().question).toBe('Delete Unlabelled?');
-    expect(said().detail).toBe('Unlabelled holds no entries. Hammer Strength keeps its 1 entry. This cannot be undone.');
     f.goal(loser, { goalReps: 5, goalWeight: 140 });
     expect(said().question).toBe('Move your goal of 140 × 5 to Hammer Strength and delete Unlabelled?');
   });
@@ -403,7 +444,7 @@ describe('changing kind', () => {
     f.goal(bench, { goalReps: 5, goalWeight: 140 });
     const change = new KindChange(f.ex(bench), 'km');
     expect([change.needsAMachine, change.prompt]).toEqual([true, 'Which machine are these entries on?']);
-    expect(change.promptDetail).toBe('Bench Press becomes gym-bound, and all 2 entries and your goal of 140 × 5 move to the machine you pick.');
+    expect(change.promptDetail).toBe('All 2 entries and your goal of 140 × 5 move to the machine you pick.');
     change.confirm(f.store);
     expect(f.ex(bench).kind).toBe('freeWeight');
     const machine = change.placeAt(f.store, f.g(gym), 'Hammer Strength');
@@ -413,8 +454,8 @@ describe('changing kind', () => {
     expect(f.m(machine).entries).toHaveLength(3);
 
     const back = new KindChange(f.ex(bench), 'km');
-    expect(back.question).toBe("Bench Press has entries on one machine. They'll become the exercise's own curve.");
-    expect(back.detail).toBe('Every entry is kept. 1 machine is deleted, and this cannot be undone.');
+    expect(back.question).toBe('Make Bench Press free-weight?');
+    expect(back.detail).toBe("Every entry is kept. 1 machine is deleted, and this can't be undone.");
     back.confirm(f.store);
     expect([f.ex(bench).machines.length, f.ex(bench).entries.length, f.entries.every(e => e.machine === null)]).toEqual([0, 3, true]);
     expect(lineOf(f, f.ex(bench))).toBe('Goal 140 × 5 · 30 kg to go');
@@ -424,13 +465,13 @@ describe('changing kind', () => {
     f.machine(erg, gym, 'Never used');
     expect(new KindChange(f.ex(erg), 'km')).toMatchObject({
       question: 'Make Treadmill transferable?', confirmButton: 'Make transferable',
-      detail: 'Nothing is logged on 1 machine. It is deleted, and this cannot be undone.',
+      detail: "1 machine is deleted, and this can't be undone.",
     });
     for (const label of ['a', 'b', 'c']) f.interval(f.machine(erg, gym, label));
-    expect(new KindChange(f.ex(erg), 'km').question).toBe("Treadmill has entries on 3 machines. They'll be read as one.");
+    expect(new KindChange(f.ex(erg), 'km').detail).toBe("The entries on 3 machines are merged. 4 machines are deleted, and this can't be undone.");
     const rower = f.erg('Rower', 'split', 'freeWeight');
     f.interval(rower);
-    expect(new KindChange(f.ex(rower), 'km').promptDetail).toBe('Rower becomes gym-bound, and 1 entry moves to the machine you pick.');
+    expect(new KindChange(f.ex(rower), 'km').promptDetail).toBe('1 entry moves to the machine you pick.');
   });
 });
 
@@ -466,7 +507,7 @@ describe('gyms', () => {
     const f = await Fixture.make(), erg = f.erg('Treadmill'), here = f.gym('McFit'), far = f.gym('Urban Gym');
     const run = f.machine(erg, far, 'Technogym Run');
     const match = matchOnCreate('Technogym Rum', f.ex(erg), f.g(here))!;
-    expect(matchWarning(match)).toBe('You have a Technogym Run at Urban Gym — same model?');
+    expect(matchWarning(match)).toBe('Same model as Technogym Run at Urban Gym?');
     expect(matchOnCreate('Technogym Run', f.ex(erg), f.g(here))).toBeNull();
     const other = f.machine(erg, here, 'Matrix');
     expect(matchOnRename(f.m(other), 'technogym run')?.existing.id).toBe(run);
@@ -484,15 +525,16 @@ describe('library', () => {
     const bench = createExercise(f.store, { name: 'Bench Press', kind: 'freeWeight', groupId: compound.id, gym: null, manufacturer: '' })!;
     const row = f.exercise('Row', 'freeWeight', compound.id), squat = f.exercise('Squat', 'freeWeight', legs.id);
     f.exercise('Curl');
+    const at = days(0);
     f.log(row, 8, 60, days(1));
-    f.log(bench, 8, 52.5);
-    f.goal(bench, { goalReps: 8, goalWeight: 105 });
+    f.log(bench, 8, 52.5, at);
+    f.goal(bench, { goalReps: 8, goalWeight: 105, goalSetAt: at });
     const { sections, resume, tiles } = library(f.store, 'strength');
     expect(sections.map(s => [s.title, s.tiles.map(t => t.exercise.name)])).toEqual(
       [['Compound', ['Bench Press', 'Row']], ['Legs', ['Squat']], ['Ungrouped', ['Curl']]]);
     expect(sections[0].spokenHeader).toBe('Compound, 2 exercises');
     expect(sections[0].tiles[0].subtitle).toEqual({ done: '8 × 52.5 kg', day: 'today', spoken: '8 reps at 52.5 kilograms, today' });
-    expect(resume).toMatchObject({ text: '8 × 52.5 kg · today', ring: { progress: 0.5 } });
+    expect(resume).toMatchObject({ done: '8 × 52.5 kg', day: 'today', ring: { progress: 0.5 } });
     expect(search(tiles, ' béNCH ').map(t => t.exercise.name)).toEqual(['Bench Press']);
     deleteGroup(f.store, f.ex(squat).group!);
     expect(f.ex(squat).group).toBeNull();
@@ -503,7 +545,7 @@ describe('library', () => {
     const f = await Fixture.make();
     f.interval(f.erg('Treadmill'), { incline: 1, averageHeartRate: 168, peakHeartRate: 174 });
     const { resume, tiles } = library(f.store, 'endurance');
-    expect(resume?.text).toBe('6:00 at 15.0 km/h (4:00 /km) · 1 % · 168/174 bpm · today');
+    expect(resume).toMatchObject({ done: '6:00 at 15.0 km/h · 1 %', day: 'today' });
     expect(resume?.spoken).toBe('6 minutes at 15.0 kilometres per hour, pace 4 minutes per kilometre, 1 percent incline, average 168, peak 174 beats per minute, today');
     expect(tiles[0].subtitle?.done).toBe('6:00 at 15.0 km/h · 1 %');
     expect(library(f.store, 'strength').resume).toBeNull();

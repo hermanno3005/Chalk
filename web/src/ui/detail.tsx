@@ -3,13 +3,13 @@ import { useEffect, useState } from 'preact/hooks';
 import { goalLine, goalOn, scopeOf } from '../domain/goals';
 import { inclineText } from '../domain/endurance-text';
 import { isErg, isGymBound, machineName, type Exercise, type Gym, type Machine } from '../domain/graph';
-import { emptyStateLine, ergHint, machineHint, spokenEmptyStateLine, type Hint } from '../domain/hints';
+import { ergHint, machineHint, type Hint } from '../domain/hints';
 import { machineMenu } from '../domain/machine-menu';
 import { matchOnCreate } from '../domain/name-match';
 import { entriesInScope, openingMachine } from '../domain/recency';
 import { repMaxCurve } from '../domain/rep-max-curve';
-import { count, entriesText, repsText, unbrokenAtSlashes } from '../domain/text';
-import { ergUnits, pickerTitle, spokenWeight, writeWeight } from '../domain/units';
+import { capitalised, count, entriesText, keptTogether, repsText } from '../domain/text';
+import { ergUnits, loadText, pickerTitle, spokenLoad } from '../domain/units';
 import { allZones } from '../domain/zones';
 import { ErgReading, type Selection } from '../models/erg-reading';
 import { EnduranceGoalSheetModel, GoalSheetModel } from '../models/goal-sheets';
@@ -28,7 +28,7 @@ import { ErgHistorySheet, HistorySheet } from './history';
 import { Icon } from './icons';
 import { LapListSheet, LogSheet } from './log';
 import {
-  alert, cancelButton, CancelButton, inform, openMenu, present, Sheet, toast, useDismiss, type MenuItem,
+  alert, cancelButton, CancelButton, inform, openMenu, present, Sheet, useDismiss, type MenuItem,
 } from './overlay';
 import { GoalLineButton, machinePicker, nameMachine, Words } from './parts';
 import { goBack, goHome } from './route';
@@ -66,22 +66,28 @@ function ExerciseDetail({ store, exercise }: { store: Store; exercise: Exercise 
   const { weightUnit } = store;
   const entries = entriesInScope(exercise, machine), curve = repMaxCurve(entries);
   const scope = scopeOf(exercise, machine), goal = scope && goalOn(scope, null, store.distanceUnit);
-  const weight = curve.best.get(reps) ?? null;
-  const spoken = weight === null ? `Not yet proven at ${repsText(reps)}` : `${spokenWeight(weight, weightUnit)} for ${repsText(reps)}`;
+  const weight = curve.best.get(reps) ?? null, { mostReps } = curve;
+  const spoken = weight === null ? `Not yet proven at ${repsText(reps)}` : `${spokenLoad(weight, weightUnit)} for ${repsText(reps)}`;
   const editGoal = () => scope && present(<GoalSheet model={new GoalSheetModel(store, scope, reps)} />);
-  const openHistory = weight === null ? undefined
-    : () => present(<HistorySheet exerciseID={exercise.id} machineID={machine?.id ?? null} reps={reps} />);
+  const showHistory = (reps: number) => present(<HistorySheet exerciseID={exercise.id} machineID={machine?.id ?? null} reps={reps} />);
+  const openHistory = weight === null ? undefined : () => showHistory(reps);
   const goalButton = goal && <GoalLineButton line={goalLine(goal, weightUnit)} onPress={editGoal} />;
   return (
     <Screen
       store={store} exercise={exercise} machine={machine} onMachine={pickMachine}
       goalItem={scope && { label: goal ? 'Change goal…' : 'Set a goal…', icon: 'goal', onPick: editGoal }}
-      onLog={() => present(<LogSheet model={new LogSheetModel(store, exercise, machine)} onSaved={() => toast('Logged')} />)}
+      onLog={() => present(<LogSheet model={new LogSheetModel(store, exercise, machine)} />)}
     >
-      {curve.best.size ? (
+      {mostReps !== null ? (
+        <>
+          <Head name={exercise.name} number={repsText(mostReps)} spoken={`Most reps: ${mostReps}, at bodyweight`} onPress={() => showHistory(1)} />
+          {goalButton}
+          <div class="facts strength"><Fact label="Entries" value={count(curve.entryCount)} onPress={() => showHistory(1)} /></div>
+        </>
+      ) : curve.best.size ? (
         <>
           <Head
-            name={exercise.name} number={weight === null ? '—' : writeWeight(weight, weightUnit)} aside={`× ${reps}`}
+            name={exercise.name} number={weight === null ? '—' : capitalised(loadText(weight, weightUnit))} aside={`× ${reps}`}
             isDimmed={weight === null} spoken={spoken} onPress={openHistory}
           />
           {goalButton}
@@ -121,7 +127,7 @@ function ErgDetail({ store, erg }: { store: Store; erg: Exercise }) {
   const goalButton = goal && <GoalLineButton line={goalLine(goal, store.weightUnit)} onPress={editGoal} />;
   const history = (listing: 'point' | 'overTheAxis') =>
     present(<ErgHistorySheet ergID={erg.id} machineID={machine?.id ?? null} selection={selection!} listing={listing} />);
-  const noLine = reading.noLine(isGymBound(erg) ? 'machine' : 'erg');
+  const { noLine } = reading;
   const past = overTheAxis && (
     <button type="button" class="over-the-axis" aria-label={overTheAxis.spoken} onClick={() => history('overTheAxis')}>{overTheAxis.text} ›</button>
   );
@@ -158,7 +164,7 @@ function ErgDetail({ store, erg }: { store: Store; erg: Exercise }) {
               <Picker
                 label="Incline" value={String(selection.incline)} onPick={incline => select({ incline: Number(incline) })}
                 options={reading.inclines.map(i => ({ value: String(i), label: `${inclineText(i)} %` }))}
-              ><span>{inclineText(selection.incline)} %</span><Icon name="upDown" class="small" /></Picker>
+              ><span>{keptTogether(`${inclineText(selection.incline)} %`)}</span><Icon name="upDown" class="small" /></Picker>
             )}
           </div>
           {readout ? (
@@ -181,7 +187,7 @@ function ErgDetail({ store, erg }: { store: Store; erg: Exercise }) {
               <Words title={noLine.title} spokenTitle={noLine.spokenTitle}>
                 <p aria-label={noLine.spokenDetail}>{noLine.detail}</p>
                 {noLine.quotes.map(quote => (
-                  <p key={quote.zone} class="quote" aria-label={quote.spoken}><b>Z{quote.zone}</b> {unbrokenAtSlashes(quote.clause)}</p>
+                  <p key={quote.zone} class="quote" aria-label={quote.spoken}><b>Z{quote.zone}</b> {keptTogether(quote.clause)}</p>
                 ))}
               </Words>
               {past}
@@ -204,13 +210,13 @@ function Screen({ store, exercise, machine, onMachine, goalItem, onLog, children
   const menu = machineMenu(exercise.machines, currentGym?.id, erg && currentGym ? [currentGym] : []);
   const newMachine = (gym: Gym) => nameMachine(name => matchOnCreate(name, exercise, gym),
     name => onMachine(createMachine(store, exercise, gym, name)));
-  const changeKind: MenuItem = { label: 'Change kind', icon: 'swap', onPick: () => askToChangeKind(store, exercise, onMachine) };
+  const changeKind: MenuItem = { label: 'Change kind…', icon: 'swap', onPick: () => askToChangeKind(store, exercise, onMachine) };
   const overflow: MenuItem[] = [
     {
-      label: 'Rename', icon: 'pencil',
+      label: 'Rename…', icon: 'pencil',
       onPick: () => alert({
-        title: 'Rename', field: { placeholder: 'Name', value: exercise.name },
-        buttons: [cancelButton, { label: 'Save', onPress: name => renameExercise(store, exercise, name) }],
+        title: erg ? 'Rename erg' : 'Rename exercise', field: { placeholder: 'Name', value: exercise.name },
+        buttons: [cancelButton, { label: 'Rename', onPress: name => renameExercise(store, exercise, name) }],
       }),
     },
     ...(erg ? [
@@ -280,12 +286,9 @@ function Fact({ label, spokenLabel = label, value, spokenValue = value, onPress 
   );
   return onPress ? <button type="button" class="fact" onClick={onPress}>{content}</button> : <p class="fact">{content}</p>;
 }
+/** Nothing logged here: only what another machine of the same exercise says. */
 function Nothing({ hint }: { hint: Hint | null }) {
-  return (
-    <Words title="Nothing logged yet.">
-      {hint && <p class="hint" aria-label={spokenEmptyStateLine(hint)}>{emptyStateLine(hint)}</p>}
-    </Words>
-  );
+  return hint && <p class="words" aria-label={hint.spoken}>{hint.text}</p>;
 }
 
 // MARK: unit and kind

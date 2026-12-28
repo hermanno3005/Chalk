@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { fromMillis, relativeDay, shortDate, timeOfDay } from '../domain/dates';
-import { entriesText } from '../domain/text';
+import { capitalised, entriesText } from '../domain/text';
 import {
   devices, endReader, keptBackups, newReaderLink, reader, signOutDevices, type Device, type KeptBackup, type Reader,
 } from './account';
@@ -13,7 +13,7 @@ import { restoreKept } from './restore';
 // What the account keeps besides the record. Unlike the record it is on the server alone, so these need a connection.
 
 /** What the server answers, once it has. Whatever changes it goes through `change`. */
-function useAnswer<T>(ask: () => Promise<T>) {
+export function useAnswer<T>(ask: () => Promise<T>) {
   const [answer, setAnswer] = useState<{ value: T } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
@@ -29,19 +29,21 @@ function useAnswer<T>(ask: () => Promise<T>) {
   };
   return { answer, problem, isBusy, change };
 }
-function Answered<T>({ title, answer, problem, children }: {
+export function Answered<T>({ title, answer, problem, children }: {
   title: string; answer: { value: T } | null; problem: string | null; children: (value: T) => ComponentChildren;
 }) {
   return (
     <Sheet title={title} trailing={<DoneButton />}>
       <div class="form">
-        {answer ? children(answer.value) : <p class="row quiet" role="status">{problem ?? 'One moment…'}</p>}
+        {answer ? children(answer.value) : <p class="row quiet" role="status">{problem ?? <span class="loading">Loading…</span>}</p>}
       </div>
     </Sheet>
   );
 }
-const lastUsed = (at: number | null) => (at === null ? 'not used yet' : `last used ${relativeDay(fromMillis(at))}`);
-const capitalised = (text: string) => text[0].toUpperCase() + text.slice(1);
+export const lastUsed = (at: number | null) => (at === null ? 'not used yet' : `last used ${relativeDay(fromMillis(at))}`);
+
+export const copy = (text: string) => navigator.clipboard.writeText(text)
+  .then(() => toast('Copied'), () => inform("Can't copy", 'Select the link and copy it by hand.'));
 
 export function KeptBackupsSheet() {
   const { answer, problem } = useAnswer<KeptBackup[]>(keptBackups);
@@ -68,8 +70,8 @@ export function KeptBackupsSheet() {
 export function DevicesSheet() {
   const { answer, problem, isBusy, change } = useAnswer<Device[]>(devices);
   const ask = (title: string, id?: string) => alert({
-    title, message: 'It can no longer read or change your account. What it already holds stays on it until Chalk is removed there.',
-    buttons: [cancelButton, { label: 'Sign Out', role: 'destructive', onPress: () => void change(() => signOutDevices(id)) }],
+    title, message: 'What it already holds stays on it.',
+    buttons: [cancelButton, { label: 'Sign out', role: 'destructive', onPress: () => void change(() => signOutDevices(id)) }],
   });
   return (
     <Answered title="Devices" answer={answer} problem={problem}>
@@ -77,7 +79,7 @@ export function DevicesSheet() {
         <>
           <Section>
             {all.map(({ id, name, seenAt, isThis }) => {
-              const said = name ?? 'Signed in before devices had names';
+              const said = name ?? 'Unknown device';
               return isThis
                 ? <p key={id} class="row labeled"><span>{said}</span><span class="quiet">this device</span></p>
                 : (
@@ -106,16 +108,15 @@ export function ReaderSheet() {
   const [link, setLink] = useState<string | null>(null);
   const make = () => change(async () => { setLink(await newReaderLink()); return reader(); });
   const askForNew = () => alert({
-    title: 'Make a new link?', message: 'The link there is now stops working.',
+    title: 'Make a new link?', message: 'The old link stops working.',
     buttons: [cancelButton, { label: 'Make', onPress: () => void make() }],
   });
   const askToEnd = () => alert({
-    title: 'Turn off access?', message: 'The link stops working at once.',
+    title: 'Turn off access?', message: 'The link stops working.',
     buttons: [cancelButton, {
-      label: 'Turn Off', role: 'destructive', onPress: () => void change(async () => { await endReader(); setLink(null); return null; }),
+      label: 'Turn off', role: 'destructive', onPress: () => void change(async () => { await endReader(); setLink(null); return null; }),
     }],
   });
-  const copy = () => navigator.clipboard.writeText(link!).then(() => toast('Copied'), () => inform("Can't copy", 'Select the link and copy it by hand.'));
   return (
     <Answered title="Access for Claude" answer={answer} problem={problem}>
       {current => (
@@ -130,7 +131,7 @@ export function ReaderSheet() {
           {link && (
             <Section title="Your link, shown once">
               <p class="row link">{link}</p>
-              <button type="button" class="row action" onClick={() => void copy()}><Icon name="share" />Copy link</button>
+              <button type="button" class="row action" onClick={() => void copy(link)}><Icon name="copy" />Copy link</button>
             </Section>
           )}
           {current && (

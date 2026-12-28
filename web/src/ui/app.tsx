@@ -2,11 +2,13 @@ import { Component, type ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { needsUnits, prepareRecord } from '../models/library';
 import { DetailScreen } from './detail';
+import { JoinScreen } from './join';
 import { LibraryScreen } from './library';
 import { inform, OverlayHost, Toast } from './overlay';
 import { useRoute } from './route';
 import { useSignedOut, useStore } from './session';
 import { FirstSyncScreen, OnboardingScreen, SignInScreen } from './welcome';
+import { useBeside, useWide } from './wide';
 
 export function App() {
   return (
@@ -18,7 +20,7 @@ export function App() {
   );
 }
 function Screens() {
-  const store = useStore(), isSignedOut = useSignedOut(), route = useRoute();
+  const store = useStore(), isSignedOut = useSignedOut(), { route, invite } = useRoute(), isWide = useWide();
   // The groups are suggested only once the account has said whether it has any.
   const isRead = store.accountID !== null && store.cursor !== null;
   useEffect(() => { if (isRead) prepareRecord(store); }, [isRead, store.accountID]);
@@ -28,13 +30,24 @@ function Screens() {
     store.clearFailure();
   }, [store.failure]);
 
+  if (invite !== null) return <JoinScreen invite={invite} />;
   if (!store.accountID) return <SignInScreen />;
   if (!isRead) return isSignedOut ? <SignInScreen /> : <FirstSyncScreen />;
   if (needsUnits(store)) return <OnboardingScreen />;
-  return (
+  return isWide ? <SideBySide opened={route} /> : (
     <>
       <LibraryScreen isBehind={route !== null} />
       {route && <DetailScreen key={route} exerciseID={route} />}
+    </>
+  );
+}
+
+function SideBySide({ opened }: { opened: string | null }) {
+  const beside = useBeside(useStore(), opened);
+  return (
+    <>
+      <LibraryScreen beside={beside} />
+      {beside && <DetailScreen key={beside} exerciseID={beside} />}
     </>
   );
 }

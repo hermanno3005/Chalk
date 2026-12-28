@@ -47,7 +47,7 @@ function CreateExerciseSheet({ name: seed }: { name: string }) {
               value={gym?.id ?? null} onPick={setGym}
             />
             <button type="button" class="row action" onClick={() => present(<NewGymSheet onCreate={setGym} />)}><Icon name="plus" />New gym…</button>
-            <NameField placeholder="Make — optional" value={manufacturer} onInput={setManufacturer} />
+            <NameField placeholder="Make (optional)" value={manufacturer} onInput={setManufacturer} />
           </Section>
         )}
       </div>
@@ -106,7 +106,7 @@ export function NewGymSheet({ onCreate }: { onCreate: (gymID: string) => void })
       <div class="form">
         <Section footer={near && (
           <span class="near-gym">
-            <Icon name="warning" />You already have a gym called {near.name}. Create this one only if it is a different place.
+            <Icon name="warning" />You already have a gym called {near.name}.
           </span>
         )}>
           <NameField placeholder="Gym name" value={name} isFocused onInput={setName} />
@@ -132,7 +132,7 @@ export function EditGroupsSheet() {
   return (
     <Sheet title="Groups" trailing={<DoneButton />}>
       <div class="form">
-        <Section title="Groups">
+        <Section>
           {groups.map((group, i) => (
             <div key={group.id} class={`row group-row ${drag?.from === i ? 'in-hand' : ''}`} style={{ transform: drag ? `translateY(${shift(i)}px)` : '' }}>
               <button
@@ -173,9 +173,9 @@ export function EditGroupsSheet() {
             </div>
           ))}
         </Section>
-        <Section title="Add a group">
+        <Section>
           <div class="row add-row">
-            <NameField placeholder="Name" value={typed} onInput={setTyped} onEnter={add} />
+            <NameField placeholder="New group" value={typed} onInput={setTyped} onEnter={add} />
             <button type="button" class="text-button" disabled={!cleaned(typed)} onClick={add}>Add</button>
           </div>
         </Section>

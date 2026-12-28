@@ -84,12 +84,6 @@ export class MachineMerge {
     else if (keeping === this.loser) outcome = `Move your goal of ${kept!.text} to ${this.siblingName} and delete ${this.loserName}?`;
     return lostGoalClause ? `${outcome} ${lostGoalClause}` : outcome;
   }
-  get detail(): string {
-    const total = entriesText(this.sibling.entries.length + this.movingCount);
-    return this.movingCount
-      ? `${this.siblingName} holds ${total} afterwards. This cannot be undone.`
-      : `${this.loserName} holds no entries. ${this.siblingName} keeps its ${total}. This cannot be undone.`;
-  }
   merge(store: Store) {
     const { loser, sibling } = this;
     if (loser === sibling || loser.exercise.id !== sibling.exercise.id) return;

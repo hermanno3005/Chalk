@@ -57,7 +57,7 @@ Er muss mindestens 16 Zeichen haben. Du brauchst ihn nur noch, wenn du einmal ke
 1. `https://chalk.hermann-aust.com` in Safari öffnen.
 2. **Teilen → Zum Home-Bildschirm** wählen und Chalk ab jetzt über das neue Symbol öffnen. Safari und das
    Symbol merken sich die Anmeldung getrennt, deshalb zuerst dieser Schritt.
-3. **Set up with a setup code…** antippen, den Code eingeben, **Create a passkey**, Face ID bestätigen.
+3. **Setup code…** antippen, den Code eingeben, **Create a passkey**, Face ID bestätigen.
 
 Auf jedem weiteren Gerät, das denselben iCloud-Schlüsselbund nutzt, genügt **Sign in with a passkey**.
 
@@ -110,12 +110,23 @@ lässt sich im Cloudflare-Profil unter **API Tokens** ergänzen.
 Der Link kann nur lesen. Wer ihn hat, sieht aber alles, was geloggt wurde: nicht weitergeben. Mit **Turn off** ist
 er sofort ungültig.
 
+## Andere einladen
+
+1. Vorher einmal **Settings → Privacy** lesen und prüfen, ob alles stimmt. Der Text steht in `web/src/ui/privacy.tsx`.
+2. **Settings → People → Invite someone…**, den Namen eingeben und die Nachricht mit **Share…** oder **Copy message**
+   weitergeben. Der Link gilt einmal und sieben Tage. Darin steht auch, wie Chalk auf den Home-Bildschirm kommt.
+3. Wer eingeladen ist, legt damit einen Passkey an und hat dann einen eigenen Bestand.
+
+Du siehst die Namen und wann jemand Chalk zuletzt benutzt hat, sonst nichts. Hat jemand den Passkey verloren: den
+Namen antippen und **Make a new link**. Mit **Remove…** werden das Konto und alles darin sofort gelöscht. Den
+Einrichtungscode nie weitergeben, er öffnet dein eigenes Konto.
+
 ## Wenn etwas klemmt
 
 | Was | Was hilft |
 | --- | --- |
 | „No setup code is in place.“ | Schritt 3 fehlt, oder der Code hat weniger als 16 Zeichen. |
-| Passkey verloren | Mit dem Einrichtungscode einen neuen anlegen. Die Daten bleiben. |
+| Passkey verloren | Du selbst: mit dem Einrichtungscode einen neuen anlegen. Alle anderen: über einen neuen Link von dir. Die Daten bleiben. |
 | „Something went wrong.“ gleich nach dem Veröffentlichen | Die Tabellen fehlen: `npx wrangler d1 migrations apply chalk --remote` |
 | Gerät verloren | **Settings → Devices** und es dort abmelden. Was schon darauf liegt, bleibt dort, bis Chalk gelöscht ist. |
 | Daten versehentlich gelöscht oder überschrieben | **Settings → Nightly backups** und die Nacht davor wählen. Cloudflare kann die Datenbank außerdem auf einen früheren Zeitpunkt der letzten Tage zurücksetzen (D1 *Time Travel*). |

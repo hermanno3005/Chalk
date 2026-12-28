@@ -30,9 +30,9 @@ function editDistance(left: string, right: string): number {
 export interface ModelMatch { typed: string; existing: Machine; isSameGym: boolean }
 
 export const modelOf = (machine: Machine) => cleaned(machine.label) ?? cleaned(machine.manufacturer);
-const gymName = (match: ModelMatch) => match.existing.gym?.name ?? 'no gym';
-export const matchWarning = (m: ModelMatch) => `You have a ${machineName(m.existing)} at ${gymName(m)} — same model?`;
-export const moveQuestion = (m: ModelMatch) => `${gymName(m)} already has a ${machineName(m.existing)}. Merge into it?`;
+const placeOf = ({ existing: { gym } }: ModelMatch) => (gym ? ` at ${gym.name}` : '');
+export const matchWarning = (m: ModelMatch) => `Same model as ${machineName(m.existing)}${placeOf(m)}?`;
+export const moveQuestion = (m: ModelMatch) => `Merge into ${machineName(m.existing)}${placeOf(m)}?`;
 
 export function modelMatch(
   name: string | null, exercise: Exercise, gym: Gym | null, excluding: Machine | null = null,

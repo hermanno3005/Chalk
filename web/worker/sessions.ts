@@ -56,7 +56,7 @@ async function entered(
 export async function endSession(request: Request, env: Env): Promise<Response> {
   const token = tokenIn(request);
   if (token) await env.DB.prepare('DELETE FROM session WHERE token_hash = ?').bind(await hashed(token)).run();
-  return Response.json({}, { headers: { 'set-cookie': setCookie('', 0) } });
+  return Response.json({}, { headers: { 'set-cookie': endedCookie } });
 }
 
 // MARK: the account's devices
@@ -95,6 +95,7 @@ export function deviceName(request: Request): string {
 
 const setCookie = (token: string, age: number) =>
   `${cookie}=${token}; Path=/; Max-Age=${age / 1000}; HttpOnly; Secure; SameSite=Strict`;
+export const endedCookie = setCookie('', 0);
 const tokenIn = (request: Request) =>
   request.headers.get('cookie')?.split('; ').find(c => c.startsWith(`${cookie}=`))?.slice(cookie.length + 1) || null;
 const hex = (bytes: Uint8Array) => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');

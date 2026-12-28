@@ -185,6 +185,16 @@ export class Store {
   // MARK: syncing
 
   get accountID() { return this.meta.accountID; }
+  /** Whether it is the owner's, or `null` before the account has said so. */
+  get isOwner(): boolean | null {
+    const said = this.prefs.getItem('chalk.isOwner');
+    return said === null ? null : said === 'yes';
+  }
+  set isOwner(is: boolean) {
+    if (is === this.isOwner) return;
+    this.prefs.setItem('chalk.isOwner', is ? 'yes' : 'no');
+    this.changed();
+  }
   /** How far into the account's changes this device has read; `null` before the first time. */
   get cursor() { return this.meta.cursor; }
   get pendingCount() { return this.waiting.size; }
@@ -228,6 +238,7 @@ export class Store {
     this.revision++;
     this.meta = { accountID, cursor: null };
     this.prefs.removeItem('chalk.currentGym');
+    this.prefs.removeItem('chalk.isOwner');
     this.changed();
     await this.settled();
     await this.db.reset(this.meta);

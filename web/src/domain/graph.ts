@@ -118,7 +118,8 @@ export function perList<E, T>(work: (list: readonly E[]) => T): (list: readonly 
   };
 }
 
-export const isALift = (e: EntryRow) => e.reps >= 1 && e.weight > 0;
+/** A set, at a weight or at bodyweight, which is a weight of zero (`CONTEXT.md`, **Bodyweight**). */
+export const isALift = (e: EntryRow) => e.reps >= 1 && e.weight >= 0;
 export const isAnInterval = (e: EntryRow) => e.duration > 0 && e.intensity > 0 && e.averageHeartRate > 0;
 
 export const isErg = (e: Pick<ExerciseRow, 'unit'>) => e.unit !== null;

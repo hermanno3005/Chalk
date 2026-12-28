@@ -4,6 +4,7 @@ import { columnsFor, fieldName, type Field } from '../domain/endurance-text';
 import { latestInterval, type Entry, type Exercise, type Gym, type Machine } from '../domain/graph';
 import { entriesInScope } from '../domain/recency';
 import { entryRow, type DistanceUnit, type ErgUnit } from '../domain/rows';
+import { capitalised } from '../domain/text';
 import type { Key } from '../domain/two-stage-number';
 import { hasIncline } from '../domain/units';
 import { inHeartRateRange, spokenZoneRange, zoneOf, zoneRange } from '../domain/zones';
@@ -58,8 +59,7 @@ export class LapListModel {
 
   get title(): string {
     if (!this.editing) return this.caption.exercise.name;
-    const day = relativeDay(this.editing.date);
-    return day[0].toUpperCase() + day.slice(1);
+    return capitalised(relativeDay(this.editing.date));
   }
   /** Whether closing it would lose something. */
   get isTouched(): boolean {
@@ -80,10 +80,6 @@ export class LapListModel {
   get discardQuestion() {
     if (this.editing) return 'Discard changes?';
     return this.rows.length === 1 ? 'Discard this entry?' : `Discard ${this.rows.length} entries?`;
-  }
-  get discardButton() {
-    if (this.editing) return 'Discard Changes';
-    return this.rows.length === 1 ? 'Discard Entry' : `Discard ${this.rows.length} Entries`;
   }
 
   /** What is wrong with the row in hand, or the zone its average falls in. */
