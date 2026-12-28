@@ -2,14 +2,17 @@ import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import type { KeptRow } from '../models/record';
 
 /** Why Chalk's server didn't do what was asked, in words for the screen. */
-export class SignInError extends Error {}
+export class SignInError extends Error {
+  /** `status` is the server's, when it was the server that refused. */
+  constructor(message: string, readonly status?: number) { super(message); }
+}
 
 async function post(path: string, body: object): Promise<any> {
   const response = await fetch(path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   }).catch(() => { throw new SignInError("Chalk couldn't reach its server. Check your connection, then try again."); });
   const answer = await response.json().catch(() => null) as { error?: string } | null;
-  if (!response.ok || !answer) throw new SignInError(answer?.error ?? "Chalk's server didn't answer. Try again in a moment.");
+  if (!response.ok || !answer) throw new SignInError(answer?.error ?? "Chalk's server didn't answer. Try again in a moment.", response.status);
   return answer;
 }
 async function ceremony<T>(run: () => Promise<T>): Promise<T> {

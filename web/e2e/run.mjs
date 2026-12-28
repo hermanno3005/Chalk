@@ -647,7 +647,12 @@ try {
     await seen(second.button('Log again'));
 
     const dana = await use();
+    // Without a connection the link isn't lost.
+    await dana.page.route('**/api/invite', route => route.abort());
     await dana.page.goto(link);
+    await seen(dana.page.getByText("Chalk couldn't reach its server. Check your connection, then try again."));
+    await dana.page.unroute('**/api/invite');
+    await dana.button('Try again').click();
     await seen(dana.page.getByRole('heading', { name: 'Welcome, Dana' }));
     await dana.shot('join');
     await dana.button('Privacy').click();
@@ -809,7 +814,7 @@ try {
   });
 
   await test('nothing went wrong on the way', async () => {
-    const expected = /401|403|410|ERR_INTERNET_DISCONNECTED|Failed to load resource/;
+    const expected = /401|403|410|ERR_INTERNET_DISCONNECTED|ERR_FAILED|Failed to load resource/;
     assert.deepEqual(open.flatMap(d => d.problems).filter(p => !expected.test(p)), []);
   });
 } catch (error) {
