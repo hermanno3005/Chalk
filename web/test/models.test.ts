@@ -74,6 +74,32 @@ describe('log sheet', () => {
     editing.number.advance();
     expect(editing.verdict?.kind).toBe('goal');
   });
+  it('takes a typed zero as bodyweight, and starts there from then on', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    const first = new LogSheetModel(f.store, f.ex(pullUp), null);
+    first.number.reps = 12;
+    expect([typed(first, ''), first.canSave]).toEqual(['First entry at 12 reps', false]);
+    expect([typed(first, '0'), first.canSave, first.save()]).toEqual(['First entry at 12 reps', true, true]);
+    expect(f.entries[0]).toMatchObject({ reps: 12, weight: 0 });
+    const next = (reps: number) => {
+      const model = new LogSheetModel(f.store, f.ex(pullUp), null);
+      model.number.reps = reps;
+      model.number.advance();
+      return model;
+    };
+    expect([next(12).number.mode, next(12).number.weight, next(12).canSave]).toEqual(['steppers', 0, true]);
+    expect([14, 13, 12, 10].map(reps => next(reps).verdict?.text)).toEqual(
+      ['Beats your best by 2 reps', 'Beats your best by 1 rep', 'Matches your best', 'Your best is 12 reps']);
+    const loaded = next(8);
+    loaded.number.step(1);
+    expect(loaded.verdict?.text).toBe('Beats your 8-rep best by 2.5 kg');
+    loaded.save();
+    const back = next(10);
+    keysOf('0').forEach(k => back.number.type(k));
+    expect(back.verdict?.text).toBe('Matches your 10-rep best');
+    keysOf('⌫').forEach(k => back.number.type(k));
+    expect(back.verdict?.text).toBe('Your 10-rep best is bodyweight');
+  });
   it('quotes a sibling where a machine is new, and seeds nothing from it', async () => {
     const f = await Fixture.make(), press = f.exercise('Leg Press', 'gymBound'), gym = f.gym('Fitness X');
     const here = f.machine(press, gym, 'By the window'), sibling = f.machine(press, gym, null, 'Hammer Strength');
@@ -297,6 +323,9 @@ describe('hints', () => {
     const hint = () => machineHint(f.ex(press), f.m(here), 'kg');
     expect(emptyStateLine(hint()!)).toBe('No entries here — 55 kg × 5 on Hammer Strength');
     expect(spokenEmptyStateLine(hint()!)).toBe('No entries here. 55 kilograms for 5 reps on Hammer Strength');
+    const bare = f.machine(press, gym, 'Bar');
+    f.log(bare, 24, 0, days(2));
+    expect(emptyStateLine(hint()!)).toBe('No entries here — 24 reps on Bar');
     const light = f.machine(press, gym, 'Green');
     f.log(light, 3, 100, days(1));
     expect(hint()).toBeNull();
@@ -327,6 +356,21 @@ describe('goal sheets', () => {
     };
     expect([line(5, '140'), line(5, '100'), line(8, '90'), line(5, '')]).toEqual(
       ['40 kg above your 5-rep best', 'Already reached — your 5-rep best is 100 kg', 'First goal at 8 reps', null]);
+  });
+  it('sets a rep count where nothing was ever loaded', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    f.log(pullUp, 16, 0);
+    const sheet = new GoalSheetModel(f.store, f.ex(pullUp), 5);
+    sheet.number.step(1);
+    sheet.number.advance();
+    expect([sheet.number.reps, sheet.line?.text, sheet.canSet]).toEqual([17, '1 rep above your best', true]);
+    sheet.number.reps = 16;
+    expect(sheet.line).toMatchObject({ text: 'Already reached — your best is 16 reps', isReached: true });
+    sheet.number.reps = 20;
+    sheet.set();
+    expect(lineOf(f, f.ex(pullUp))).toBe('Goal 20 reps · 4 reps to go');
+    f.log(pullUp, 20, 0);
+    expect(lineOf(f, f.ex(pullUp))).toBe('Goal 20 reps · reached');
   });
   it('names a point on an erg', async () => {
     const f = await Fixture.make(), erg = f.erg('Treadmill', 'speed', 'freeWeight');

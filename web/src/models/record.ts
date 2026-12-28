@@ -22,7 +22,7 @@ function written(store: Store, change: UnitChange): { entries: Entry[]; goals: S
   const { exercises, machines, entries } = store.graph;
   const scopes: Scope[] = [...exercises.values(), ...machines.values()];
   if (change.of === 'weights') {
-    return { entries: [...entries.values()].filter(isALift), goals: scopes.filter(s => s.goalWeight !== null) };
+    return { entries: [...entries.values()].filter(e => isALift(e) && e.weight > 0), goals: scopes.filter(s => (s.goalWeight ?? 0) > 0) };
   }
   const ofSpeed = (e: Exercise) => e.unit === 'speed';
   return {

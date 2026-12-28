@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { fromMillis, relativeDay, shortDate, timeOfDay } from '../domain/dates';
-import { entriesText } from '../domain/text';
+import { capitalised, entriesText } from '../domain/text';
 import {
   devices, endReader, keptBackups, newReaderLink, reader, signOutDevices, type Device, type KeptBackup, type Reader,
 } from './account';
@@ -41,7 +41,6 @@ function Answered<T>({ title, answer, problem, children }: {
   );
 }
 const lastUsed = (at: number | null) => (at === null ? 'not used yet' : `last used ${relativeDay(fromMillis(at))}`);
-const capitalised = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 export function KeptBackupsSheet() {
   const { answer, problem } = useAnswer<KeptBackup[]>(keptBackups);

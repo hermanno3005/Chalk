@@ -2,11 +2,11 @@ import { now } from '../domain/dates';
 import { EnduranceInput, spokenInput } from '../domain/endurance-input';
 import { clock, intensityText, spokenIntensity, spokenSteps, stepsText, type Field } from '../domain/endurance-text';
 import { enduranceGoal, goalOn, unitOf, type EnduranceGoal, type Scope } from '../domain/goals';
-import { bestAtLeast } from '../domain/rep-max-curve';
+import { bestAtLeast, mostReps, repMaxCurve } from '../domain/rep-max-curve';
 import { noGoal, type DistanceUnit, type ErgUnit } from '../domain/rows';
 import { repsText } from '../domain/text';
 import { TwoStageNumber, type Key } from '../domain/two-stage-number';
-import { hasIncline, roundedTo, writeWeight } from '../domain/units';
+import { hasIncline, loadText, roundedTo, writeWeight } from '../domain/units';
 import type { Zones } from '../domain/zones';
 import type { Store } from '../store/store';
 import type { Selection } from './erg-reading';
@@ -20,19 +20,26 @@ export class GoalSheetModel {
   readonly hasGoal: boolean;
   constructor(private readonly store: Store, readonly scope: Scope, reps: number) {
     this.hasGoal = goalOn(scope, null, store.distanceUnit) !== null;
-    this.number = new TwoStageNumber(reps, null, store.weightUnit);
+    // Where nothing was ever loaded, a goal is a rep count, and starts at the most there have been.
+    const most = repMaxCurve(scope.entries).mostReps;
+    this.number = new TwoStageNumber(most ?? reps, most === null ? null : 0, store.weightUnit);
   }
   get line(): SheetLine | null {
     const { stage, reps, weight, weightUnit } = this.number;
     if (stage !== 'weight' || reps === null) return null;
-    const best = bestAtLeast(reps, this.scope.entries);
     const said = (text: string, isReached = false) => ({ text, spoken: text, isReached });
+    if (weight === 0) {
+      const most = mostReps(this.scope.entries);
+      if (most === null) return said(`First goal at ${repsText(reps)}`);
+      return reps > most ? said(`${repsText(reps - most)} above your best`) : said(`Already reached — your best is ${repsText(most)}`, true);
+    }
+    const best = bestAtLeast(reps, this.scope.entries);
     if (best === null) return said(`First goal at ${repsText(reps)}`);
     if (!weight) return null;
     if (weight > best) return said(`${writeWeight(weight - best, weightUnit)} above your ${reps}-rep best`);
-    return said(`Already reached — your ${reps}-rep best is ${writeWeight(best, weightUnit)}`, true);
+    return said(`Already reached — your ${reps}-rep best is ${loadText(best, weightUnit)}`, true);
   }
-  get canSet() { return this.number.canAdvance && (this.number.weight ?? 0) > 0; }
+  get canSet() { return this.number.canAdvance && this.number.weight !== null; }
   set() {
     if (!this.canSet) return;
     const { reps, weight } = this.number;

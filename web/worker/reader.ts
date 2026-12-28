@@ -84,7 +84,8 @@ export async function answerReader(request: Request, url: URL, env: Env): Promis
 }
 
 const instructions = `Chalk is one person's training record, read-only here. Strength: every set is an entry of reps × weight. \
-A rep-max at n reps is the heaviest weight ever lifted for n or more reps, so it only ever rises; judge progress and plateaus from \
+A weight of 0 is at bodyweight: nothing was added, and what the person weighs isn't known. Where every entry of an exercise is at \
+bodyweight, mostReps says the most in one set. A goal of weight 0 is a rep count, and its current is in reps. A rep-max at n reps is the heaviest weight ever lifted for n or more reps, so it only ever rises; judge progress and plateaus from \
 the dated entries instead. Endurance: every interval on an indoor erg is an entry of duration, intensity and heart rate. A zone line \
 is what was held for a duration in a heart-rate zone, averaged over the last ten days trained on it. A gym-bound exercise is kept \
 apart per machine, and numbers on two machines don't compare. Chalk knows no sessions, programmes or body weight. Dates are UTC. \
@@ -135,6 +136,10 @@ async function recordOf(accountID: string, env: Env): Promise<TrainingRecord> {
 const dateOf = (at: number) => new Date(toMillis(at)).toISOString().slice(0, 19) + 'Z';
 const intensityUnit = (unit: ErgUnit, distance: DistanceUnit) =>
   ({ speed: speedSymbol(distance), watts: 'watts', split: 'seconds per 500 m', level: 'machine level' })[unit];
+function strengthOf(entries: Entry[]) {
+  const { best, mostReps } = repMaxCurve(entries);
+  return mostReps === null ? { repMaxes: Object.fromEntries([...best].sort(([a], [b]) => a - b)) } : { mostReps };
+}
 const byNewest = (a: Entry, b: Entry) => b.date - a.date;
 
 function overview({ graph, zones, weightUnit, distanceUnit }: TrainingRecord) {
@@ -148,7 +153,7 @@ function overview({ graph, zones, weightUnit, distanceUnit }: TrainingRecord) {
       ...(unit ? {
         zoneLines: inclines.flatMap(incline => [...zoneLines(entries, zones, unit, incline)].filter(([, line]) => line.points.length)
           .map(([zone, line]) => ({ zone, ...(hasIncline(unit) && { incline }), points: line.points }))),
-      } : { repMaxes: Object.fromEntries([...repMaxCurve(entries).best].sort(([a], [b]) => a - b)) }),
+      } : strengthOf(entries)),
       ...(goal && { goal: {
         ...(goal.half === 'strength' ? { reps: goal.reps, weight: goal.weight }
           : { zone: goal.zone, duration: goal.duration, intensity: goal.intensity, ...(goal.incline !== null && { incline: goal.incline }) }),

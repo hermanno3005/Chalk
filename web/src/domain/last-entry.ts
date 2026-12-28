@@ -4,10 +4,11 @@ import {
 } from './endurance-text';
 import type { DistanceUnit, EntryRow, ErgUnit, Instant, WeightUnit } from './rows';
 import { repsText } from './text';
-import { hasIncline, spokenWeight, writeWeight } from './units';
+import { hasIncline, spokenLoad, writeWeight } from './units';
 
-export const liftText = (e: EntryRow, unit: WeightUnit) => `${e.reps} × ${writeWeight(e.weight, unit)}`;
-export const spokenLift = (e: EntryRow, unit: WeightUnit) => `${repsText(e.reps)} at ${spokenWeight(e.weight, unit)}`;
+export const liftText = (e: EntryRow, unit: WeightUnit) =>
+  (e.weight === 0 ? repsText(e.reps) : `${e.reps} × ${writeWeight(e.weight, unit)}`);
+export const spokenLift = (e: EntryRow, unit: WeightUnit) => `${repsText(e.reps)} at ${spokenLoad(e.weight, unit)}`;
 
 export function intervalText(e: EntryRow, unit: ErgUnit, distance: DistanceUnit, withPace: boolean): string {
   const incline = hasIncline(unit) && e.incline > 0 ? ` · ${inclineText(e.incline)} %` : '';

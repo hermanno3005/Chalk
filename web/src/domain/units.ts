@@ -32,6 +32,9 @@ const kilograms: Record<WeightUnit, number> = { kg: 1, lb: 0.45359237 };
 /** The stepper grid: a pair of the scale's smallest standard plates (SPEC §6.2). */
 export const weightGrid = (unit: WeightUnit) => (unit === 'kg' ? 2.5 : 5);
 export const writeWeight = (weight: number, unit: WeightUnit) => `${weightText(weight)} ${unit}`;
+/** What was on the bar, where nothing at all is bodyweight. */
+export const loadText = (weight: number, unit: WeightUnit) => (weight === 0 ? 'bodyweight' : writeWeight(weight, unit));
+export const spokenLoad = (weight: number, unit: WeightUnit) => (weight === 0 ? 'bodyweight' : spokenWeight(weight, unit));
 export const weightName = (unit: WeightUnit) => (unit === 'kg' ? 'kilograms' : 'pounds');
 export function spokenWeight(weight: number, unit: WeightUnit, written = weightText(weight)): string {
   const one = unit === 'kg' ? 'kilogram' : 'pound';

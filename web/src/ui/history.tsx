@@ -5,7 +5,7 @@ import { clock, intensityText, spokenDuration, spokenIntensity } from '../domain
 import { machineCaption, spokenMachineCaption, type Entry } from '../domain/graph';
 import { heartRates, liftText, spokenHeartRates, spokenLift, spokenPaceClause } from '../domain/last-entry';
 import { entriesInScope } from '../domain/recency';
-import { entriesAtLeast } from '../domain/rep-max-curve';
+import { entriesAtLeast, repMaxCurve } from '../domain/rep-max-curve';
 import { plural } from '../domain/text';
 import { ErgReading, type Selection } from '../models/erg-reading';
 import { LapListModel } from '../models/lap-list';
@@ -37,16 +37,17 @@ function Rows<T>({ of, row }: { of: T[]; row: (item: T) => ComponentChildren }) 
   return <>{of.slice(0, count).map(row)}{isMore && <div ref={end} />}</>;
 }
 
-/** Every entry behind a rep-max, the one that sets it marked. */
+/** Every entry behind a rep-max, or behind the most reps at bodyweight, the one that sets it marked. */
 export function HistorySheet({ exerciseID, machineID, reps }: { exerciseID: string; machineID: string | null; reps: number }) {
   const store = useStore(), { exercises, machines } = store.graph, { weightUnit } = store;
   const exercise = exercises.get(exerciseID);
   const entries = exercise ? entriesAtLeast(reps, entriesInScope(exercise, machines.get(machineID ?? '') ?? null)) : [];
   entries.sort((a, b) => b.date - a.date);
   // The first to reach the best.
-  const setter = entries.reduceRight<Entry | null>((best, e) => (!best || e.weight > best.weight ? e : best), null);
+  const by = repMaxCurve(entries).mostReps === null ? 'weight' : 'reps';
+  const setter = entries.reduceRight<Entry | null>((best, e) => (!best || e[by] > best[by] ? e : best), null);
   return (
-    <Sheet title={`${plural(reps, 'rep')} and above`} trailing={<DoneButton />}>
+    <Sheet title={reps === 1 ? 'All entries' : `${plural(reps, 'rep')} and above`} trailing={<DoneButton />}>
       {!entries.length && <CloseNow />}
       <div class="form plain">
         <Section>

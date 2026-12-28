@@ -8,8 +8,8 @@ import { machineMenu } from '../domain/machine-menu';
 import { matchOnCreate } from '../domain/name-match';
 import { entriesInScope, openingMachine } from '../domain/recency';
 import { repMaxCurve } from '../domain/rep-max-curve';
-import { count, entriesText, repsText, unbrokenAtSlashes } from '../domain/text';
-import { ergUnits, pickerTitle, spokenWeight, writeWeight } from '../domain/units';
+import { capitalised, count, entriesText, repsText, unbrokenAtSlashes } from '../domain/text';
+import { ergUnits, loadText, pickerTitle, spokenLoad } from '../domain/units';
 import { allZones } from '../domain/zones';
 import { ErgReading, type Selection } from '../models/erg-reading';
 import { EnduranceGoalSheetModel, GoalSheetModel } from '../models/goal-sheets';
@@ -66,11 +66,11 @@ function ExerciseDetail({ store, exercise }: { store: Store; exercise: Exercise 
   const { weightUnit } = store;
   const entries = entriesInScope(exercise, machine), curve = repMaxCurve(entries);
   const scope = scopeOf(exercise, machine), goal = scope && goalOn(scope, null, store.distanceUnit);
-  const weight = curve.best.get(reps) ?? null;
-  const spoken = weight === null ? `Not yet proven at ${repsText(reps)}` : `${spokenWeight(weight, weightUnit)} for ${repsText(reps)}`;
+  const weight = curve.best.get(reps) ?? null, { mostReps } = curve;
+  const spoken = weight === null ? `Not yet proven at ${repsText(reps)}` : `${spokenLoad(weight, weightUnit)} for ${repsText(reps)}`;
   const editGoal = () => scope && present(<GoalSheet model={new GoalSheetModel(store, scope, reps)} />);
-  const openHistory = weight === null ? undefined
-    : () => present(<HistorySheet exerciseID={exercise.id} machineID={machine?.id ?? null} reps={reps} />);
+  const showHistory = (reps: number) => present(<HistorySheet exerciseID={exercise.id} machineID={machine?.id ?? null} reps={reps} />);
+  const openHistory = weight === null ? undefined : () => showHistory(reps);
   const goalButton = goal && <GoalLineButton line={goalLine(goal, weightUnit)} onPress={editGoal} />;
   return (
     <Screen
@@ -78,10 +78,16 @@ function ExerciseDetail({ store, exercise }: { store: Store; exercise: Exercise 
       goalItem={scope && { label: goal ? 'Change goal…' : 'Set a goal…', icon: 'goal', onPick: editGoal }}
       onLog={() => present(<LogSheet model={new LogSheetModel(store, exercise, machine)} onSaved={() => toast('Logged')} />)}
     >
-      {curve.best.size ? (
+      {mostReps !== null ? (
+        <>
+          <Head name={exercise.name} number={repsText(mostReps)} spoken={`Most reps: ${mostReps}, at bodyweight`} onPress={() => showHistory(1)} />
+          {goalButton}
+          <div class="facts strength"><Fact label="Entries" value={count(curve.entryCount)} onPress={() => showHistory(1)} /></div>
+        </>
+      ) : curve.best.size ? (
         <>
           <Head
-            name={exercise.name} number={weight === null ? '—' : writeWeight(weight, weightUnit)} aside={`× ${reps}`}
+            name={exercise.name} number={weight === null ? '—' : capitalised(loadText(weight, weightUnit))} aside={`× ${reps}`}
             isDimmed={weight === null} spoken={spoken} onPress={openHistory}
           />
           {goalButton}

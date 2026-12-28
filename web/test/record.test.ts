@@ -134,6 +134,27 @@ describe('another unit', () => {
     expect(f.ex(squat).entries.map(e => e.weight).sort()).toEqual([116, 220]);
     expect([f.ex(squat).goalWeight, f.store.weightUnit, f.store.distanceUnit]).toEqual([265, 'lb', 'km']);
   });
+  it('leaves bodyweight as it is, and does not ask for it', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    f.log(pullUp, 24, 0);
+    f.goal(pullUp, { goalReps: 30, goalWeight: 0 });
+    expect(isWritten(f.store, toPounds)).toBe(false);
+    f.log(pullUp, 5, 10);
+    expect(convertConfirmation(f.store, toPounds)).toMatch(/^Converts 1 entry to lb,/);
+    convert(f.store, toPounds);
+    expect(f.ex(pullUp)).toMatchObject({ goalReps: 30, goalWeight: 0 });
+    expect(f.ex(pullUp).entries.map(e => e.weight)).toEqual([0, 22]);
+  });
+  it('restores a bodyweight entry and its goal from a backup', async () => {
+    const f = await Fixture.make(), pullUp = f.exercise('Pull-up');
+    f.log(pullUp, 24, 0);
+    f.goal(pullUp, { goalReps: 30, goalWeight: 0 });
+    const file = makeBackup(f.store, twelfthOfMarch), other = await Fixture.make();
+    new Restore(other.store, file).replace();
+    expect(makeBackup(other.store, twelfthOfMarch)).toBe(file);
+    expect(library(other.store, 'strength').resume).toMatchObject({ text: '24 reps · today', spoken: '24 reps at bodyweight, today' });
+    expect(other.ex(pullUp)).toMatchObject({ goalReps: 30, goalWeight: 0 });
+  });
   it('converts every speed and speed goal, and nothing else', async () => {
     const { f, treadmill, rower } = await library_();
     expect(convertConfirmation(f.store, toMiles)).toMatch(/^Converts 1 entry and 1 goal to mph, rounded to the nearest 0.1 mph\./);

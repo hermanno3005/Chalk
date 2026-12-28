@@ -3,7 +3,7 @@ import {
   clock, goalIntensityText, inclineText, spokenDuration, spokenIncline, spokenIntensity, spokenSteps, stepsText,
 } from './endurance-text';
 import { isGymBound, type Entry, type Exercise, type Machine } from './graph';
-import { bestAtLeast } from './rep-max-curve';
+import { bestAtLeast, mostReps } from './rep-max-curve';
 import type { DistanceUnit, EntryRow, ErgUnit, GoalFields, Instant, WeightUnit } from './rows';
 import { plural, repsText, weightText } from './text';
 import { hardness, hasIncline, spokenWeight, writeWeight } from './units';
@@ -17,29 +17,31 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export interface Goal {
   half: 'strength';
   reps: number; weight: number; setAt: Instant;
-  current: number | null;
-  isReached: boolean; gap: number; progress: number; text: string;
+  /** At a weight, `current` and `gap` are weights; at bodyweight, where the weight is zero, they are reps. */
+  current: number | null; gap: number;
+  isReached: boolean; progress: number; text: string;
 }
 
 /** A partly filled set of fields is no goal (SPEC §3, invariant 8). */
 export function strengthGoal(fields: GoalFields, entries: EntryRow[]): Goal | null {
   const { goalReps: reps, goalWeight: weight, goalSetAt: setAt } = fields;
   if (reps === null || weight === null || setAt === null) return null;
-  const current = bestAtLeast(reps, entries);
-  const origin = bestAtLeast(reps, entries, setAt) ?? 0;
-  const isReached = (current ?? 0) >= weight;
-  const span = weight - origin;
+  const isAtBodyweight = weight === 0, target = isAtBodyweight ? reps : weight;
+  const best = (before?: Instant) => (isAtBodyweight ? mostReps(entries, before) : bestAtLeast(reps, entries, before));
+  const current = best(), origin = best(setAt) ?? 0;
+  const isReached = (current ?? 0) >= target;
+  const span = target - origin;
   return {
     half: 'strength', reps, weight, setAt, current, isReached,
-    gap: Math.max(0, weight - (current ?? 0)),
+    gap: Math.max(0, target - (current ?? 0)),
     progress: isReached || span <= 0 ? 1 : clamp(((current ?? 0) - origin) / span),
-    text: `${weightText(weight)} × ${reps}`,
+    text: isAtBodyweight ? repsText(reps) : `${weightText(weight)} × ${reps}`,
   };
 }
 export const isCrossed = (goal: Goal, reps: number, weight: number) =>
   !goal.isReached && reps >= goal.reps && weight >= goal.weight;
 export const spokenGoal = (goal: Goal, unit: WeightUnit) =>
-  `${spokenWeight(goal.weight, unit)} for ${repsText(goal.reps)}`;
+  (goal.weight === 0 ? `${repsText(goal.reps)} at bodyweight` : `${spokenWeight(goal.weight, unit)} for ${repsText(goal.reps)}`);
 
 // MARK: endurance
 
@@ -105,11 +107,11 @@ export interface GoalLine { text: string; spoken: string; isReached: boolean; pr
 export function goalLine(goal: Goal | EnduranceGoal, weightUnit: WeightUnit): GoalLine {
   const { isReached, progress } = goal;
   if (goal.half === 'strength') {
-    const spoken = `Goal ${spokenGoal(goal, weightUnit)}`;
+    const spoken = `Goal ${spokenGoal(goal, weightUnit)}`, inReps = goal.weight === 0 && repsText(goal.gap);
     return {
       isReached, progress,
-      text: `Goal ${goal.text} · ${isReached ? 'reached' : `${writeWeight(goal.gap, weightUnit)} to go`}`,
-      spoken: `${spoken}, ${isReached ? 'reached' : `${spokenWeight(goal.gap, weightUnit)} to go`}`,
+      text: `Goal ${goal.text} · ${isReached ? 'reached' : `${inReps || writeWeight(goal.gap, weightUnit)} to go`}`,
+      spoken: `${spoken}, ${isReached ? 'reached' : `${inReps || spokenWeight(goal.gap, weightUnit)} to go`}`,
     };
   }
   const { unit, distanceUnit, gap } = goal;

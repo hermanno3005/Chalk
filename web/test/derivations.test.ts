@@ -33,13 +33,22 @@ describe('rep-max curve', () => {
     const curve = best(lift(3, 100), lift(10, 70));
     expect([1, 3, 4, 10, 11].map(n => curve.get(n))).toEqual([100, 100, 70, 70, undefined]);
   });
-  it('counts the entries behind a cell from its rep count up, and no zeroed row', () => {
-    const { entriesBehind } = repMaxCurve([lift(3, 100), lift(5, 90), lift(5, 85), lift(0, 100), lift(5, 0)]);
+  it('counts the entries behind a cell from its rep count up, and none without reps', () => {
+    const { entriesBehind } = repMaxCurve([lift(3, 100), lift(5, 90), lift(5, 85), lift(0, 100), lift(0, 0)]);
     expect([1, 3, 4, 5].map(n => entriesBehind.get(n))).toEqual([3, 3, 2, 2]);
   });
   it('has no ghost without entries, and one that meets a lone entry', () => {
     expect(repMaxCurve([]).ghost.size).toBe(0);
     expect(repMaxCurve([lift(5, 55)]).ghost.get(5)).toBeCloseTo(55);
+  });
+  it('has the most reps in place of a curve while everything is at bodyweight', () => {
+    expect(repMaxCurve([lift(24, 0), lift(8, 0)])).toMatchObject({ mostReps: 24, entryCount: 2 });
+    expect([repMaxCurve([]).mostReps, repMaxCurve([lift(24, 0), lift(8, 10)]).mostReps]).toEqual([null, null]);
+  });
+  it('steps down to bodyweight, and guesses nothing beside it', () => {
+    const { best, ghost } = repMaxCurve([lift(12, 0), lift(5, 20)]);
+    expect([1, 5, 6, 12].map(n => best.get(n))).toEqual([20, 20, 0, 0]);
+    expect(ghost.size).toBe(0);
   });
 });
 
@@ -99,6 +108,16 @@ describe('strength goal', () => {
     expect(goal([lift(5, 100, at(9)), lift(5, 130, at(11))]).progress).toBe(0.75);
     expect(goal([lift(5, 70, at(11))]).progress).toBe(0.5);
     expect(goal([lift(5, 100, at(9))]).progress).toBe(0);
+  });
+  it('counts reps at bodyweight, added weight or not', () => {
+    const pullUps = (...entries: EntryRow[]) => goal(entries, 20, 0);
+    expect(pullUps()).toMatchObject({ isReached: false, current: null, gap: 20, progress: 0, text: '20 reps' });
+    expect(pullUps(lift(12, 0, at(9)), lift(16, 0, at(11)))).toMatchObject({ isReached: false, current: 16, gap: 4, progress: 0.5 });
+    expect(pullUps(lift(20, 0))).toMatchObject({ isReached: true, gap: 0, progress: 1 });
+    expect(pullUps(lift(21, 5)).isReached).toBe(true);
+    expect(goalLine(pullUps(lift(16, 0)), 'kg')).toMatchObject({
+      text: 'Goal 20 reps · 4 reps to go', spoken: 'Goal 20 reps at bodyweight, 4 reps to go',
+    });
   });
   it('is said and written', () => {
     expect(goalLine(goal([lift(5, 145)]), 'lb').spoken).toBe('Goal 140 pounds for 5 reps, reached');
