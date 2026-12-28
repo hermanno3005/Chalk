@@ -2,7 +2,7 @@ import { cleaned, isErg, isGymBound, type Exercise, type Gym } from '../domain/g
 import { goalFieldsOf, goalOn, machineGoals, type Scope } from '../domain/goals';
 import { modelMatch } from '../domain/name-match';
 import { machineRow, noGoal, type DistanceUnit, type GoalFields } from '../domain/rows';
-import { entriesText, listed, plural } from '../domain/text';
+import { capitalised, entriesText, listed, plural } from '../domain/text';
 import type { Store, Write } from '../store/store';
 
 // MARK: goals on a scope
@@ -52,34 +52,18 @@ export class KindChange {
   /** Entries and a goal have to go to some machine, so one is asked for. */
   get needsAMachine() { return this.toGymBound && (this.entryCount > 0 || this.goalText !== null); }
 
-  get question(): string {
-    if (this.toGymBound) return `Make ${this.exercise.name} gym-bound?`;
-    const { lostGoalClause } = this.goals;
-    if (!lostGoalClause) return this.poolingSentence;
-    return this.entryCount === 0 ? lostGoalClause : `${this.poolingSentence} ${lostGoalClause}`;
-  }
-  private get poolingSentence(): string {
-    const { name } = this.exercise, erg = isErg(this.exercise);
-    switch (this.loggedMachines) {
-      case 0: return `Make ${name} ${this.transferable}?`;
-      case 1: return `${name} has entries on one machine. `
-        + (erg ? "They'll be read as the erg's own." : "They'll become the exercise's own curve.");
-      default: return `${name} has entries on ${plural(this.loggedMachines, 'machine')}. `
-        + (erg ? "They'll be read as one." : "They'll merge into one curve.");
-    }
-  }
-  get detail(): string {
-    const count = this.exercise.machines.length;
-    if (this.toGymBound) {
-      return isErg(this.exercise)
-        ? 'Its numbers will be kept per machine. Log a block and name the machine you are on.'
-        : 'Its numbers will be kept per machine. Log a lift and name the one you are at.';
-    }
-    if (!count) return 'It has no machines, and every entry stays exactly as it is.';
-    if (!this.loggedMachines) {
-      return `Nothing is logged on ${plural(count, 'machine')}. ${count === 1 ? 'It is' : 'They are'} deleted, and this cannot be undone.`;
-    }
-    return `Every entry is kept. ${plural(count, 'machine')} ${count === 1 ? 'is' : 'are'} deleted, and this cannot be undone.`;
+  get question() { return `Make ${this.exercise.name} ${this.toGymBound ? 'gym-bound' : this.transferable}?`; }
+  /** What it costs, or nothing where it costs nothing. */
+  get detail(): string | undefined {
+    if (this.toGymBound) return 'Its numbers will be kept per machine.';
+    const count = this.exercise.machines.length, { loggedMachines } = this;
+    if (!count) return undefined;
+    return [
+      loggedMachines === 1 && 'Every entry is kept.',
+      loggedMachines > 1 && `The entries on ${plural(loggedMachines, 'machine')} are merged.`,
+      `${plural(count, 'machine')} ${count === 1 ? 'is' : 'are'} deleted, and this can't be undone.`,
+      this.goals.lostGoalClause,
+    ].filter(Boolean).join(' ');
   }
   get confirmButton() { return `Make ${this.toGymBound ? 'gym-bound' : this.transferable}`; }
   private get transferable() { return isErg(this.exercise) ? 'transferable' : 'free-weight'; }
@@ -93,7 +77,7 @@ export class KindChange {
       this.goalText === null ? null : `your goal of ${this.goalText}`,
     ].filter(part => part !== null);
     const verb = moving.length === 1 && this.entryCount <= 1 ? 'moves' : 'move';
-    return `${this.exercise.name} becomes gym-bound, and ${listed(moving) ?? ''} ${verb} to the machine you pick.`;
+    return capitalised(`${listed(moving) ?? ''} ${verb} to the machine you pick.`);
   }
 
   /** Puts everything on one machine. Answers with it. */

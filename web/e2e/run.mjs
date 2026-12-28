@@ -16,19 +16,19 @@ const use = async (options, credentials) => {
   const button = (name, within = page) => within.getByRole('button', { name, exact: typeof name === 'string' });
   const chalk = {
     ...it, button,
-    sheet: () => page.locator('.sheet').last(),
+    sheet: () => page.locator('dialog .sheet').last(),
     alert: () => page.locator('.alert').last(),
     /** Types on the keypad of the sheet in front. */
     async type(text) {
-      if (await page.locator('.sheet').last().locator('.steppers').count()) await page.locator('.sheet').last().locator('.giant-number').click();
-      for (const c of text) await page.locator('.sheet').last().locator('.keypad').getByRole('button', { name: c === '.' ? 'Decimal point' : c, exact: true }).click();
+      if (await page.locator('dialog .sheet').last().locator('.steppers').count()) await page.locator('dialog .sheet').last().locator('.giant-number').click();
+      for (const c of text) await page.locator('dialog .sheet').last().locator('.keypad').getByRole('button', { name: c === '.' ? 'Decimal point' : c, exact: true }).click();
     },
     async item(name) { await page.getByRole('menuitem', { name }).or(page.getByRole('menuitemradio', { name })).last().click(); },
     async overflow(...names) { await button('More').last().click(); for (const name of names) await chalk.item(name); },
     async half(name) { await page.getByRole('radio', { name, exact: true }).click(); },
     /** Closes the sheet in front and waits until it is gone. */
     async close(name) {
-      const count = await page.locator('.sheet').count();
+      const count = await page.locator('dialog .sheet').count();
       await button(name, chalk.sheet()).click();
       await page.waitForFunction(n => document.querySelectorAll('.sheet').length < n, count);
     },
@@ -46,8 +46,8 @@ const use = async (options, credentials) => {
     /** Everything logged here has reached the account. */
     async synced() {
       await chalk.overflow('Settings…');
-      await seen(page.locator('.sheet').getByText('Up to date', { exact: true }));
-      await chalk.close('Cancel');
+      await seen(page.locator('dialog .sheet').getByText('Up to date', { exact: true }));
+      await chalk.close('Done');
     },
   };
   open.push(chalk);
@@ -78,7 +78,7 @@ try {
     mine = await use();
     const { page, button } = mine;
     await mine.shot('sign-in');
-    await button('Set up with a setup code…').click();
+    await button('Setup code…').click();
     await page.getByLabel('Setup code').fill('not the setup code');
     await button('Create a passkey').click();
     await seen(page.getByText("That setup code isn't right."));
@@ -108,7 +108,7 @@ try {
     await mine.shot('new-exercise');
     await button('Add', mine.sheet()).click();
     await button(/^Front Squat, Nothing logged yet/).click();
-    await seen(page.getByText('Nothing logged yet.'));
+    await seen(page.locator('.detail-name', { hasText: 'Front Squat' }));
     await mine.shot('nothing-logged');
     assert.match(page.url(), /\/exercise\//);
     await button('Log').click();
@@ -123,13 +123,13 @@ try {
     await mine.shot('one-lift');
     // On a keyboard, over what was proven.
     await button('Log').click();
-    await seen(page.locator('.sheet'));
+    await seen(page.locator('dialog .sheet'));
     await page.keyboard.press('3');
     await page.keyboard.press('Enter');
     await page.keyboard.type('90');
     await seen(page.locator('.verdict').getByText(/best|more/i));
     await button('Save').click();
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     await page.getByRole('slider').focus();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
@@ -171,17 +171,66 @@ try {
     await page.reload();
     await seen(page.locator('.detail-name', { hasText: 'Front Squat' }));
     await button('Log').click();
-    await page.locator('.sheet').waitFor();
+    await page.locator('dialog .sheet').waitFor();
     // The way back closes the sheet's page underneath, never the app.
     await mine.close('Cancel');
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     await mine.back();
     assert.equal(new URL(page.url()).pathname, '/');
+  });
+
+  await test('sets at bodyweight are counted in reps, until one is loaded', async () => {
+    const { page, button } = mine;
+    await button('New exercise').click();
+    await page.keyboard.type('Pull-up');
+    await mine.close('Add');
+    const log = async (reps, weight) => {
+      await button('Log').click();
+      await mine.type(reps);
+      await button('Next').click();
+      if (weight !== null) await mine.type(weight);
+      await button('Save').click();
+      await seen(page.locator('.toast', { hasText: 'Logged' }));
+    };
+    await button(/^Pull-up, Nothing logged yet/).click();
+    await log('16', '0');
+    await seen(button(/^Pull-up, Most reps: 16, at bodyweight/));
+    await mine.overflow('Set a goal…');
+    await mine.type('20');
+    await button('Next').click();
+    await seen(page.getByText('4 reps above your best'));
+    await mine.shot('bodyweight-goal');
+    await button('Set goal').click();
+    await seen(button(/^Goal 20 reps at bodyweight, 4 reps to go/));
+    await log('24', null);
+    await seen(button(/^Pull-up, Most reps: 24/));
+    await seen(button(/^Goal 20 reps at bodyweight, reached/));
+    await mine.shot('bodyweight');
+    await button(/^Entries 2/).click();
+    await seen(page.getByRole('heading', { name: 'All entries' }));
+    await seen(button(/^24 reps at bodyweight, today, sets this best/));
+    await mine.shot('bodyweight-history');
+    await mine.close('Done');
+    await log('5', '20');
+    await seen(button(/^Pull-up, 20 kilograms for 5 reps/));
+    await page.getByRole('slider').focus();
+    await page.keyboard.press('ArrowRight');
+    await seen(button(/^Pull-up, bodyweight for 6 reps/));
+    await mine.shot('bodyweight-and-loaded');
+    await mine.back();
   });
 
   await test('* a backup replaces everything after asking', async () => {
     const { page, button } = mine;
     await mine.overflow('Settings…');
+    // What is typed is kept at once, as soon as it makes sense.
+    for (const [zone, from] of [[2, '120'], [3, '140'], [4, '158'], [5, '150']]) await page.getByLabel(`Zone ${zone} from`).fill(from);
+    await seen(page.getByRole('alert').getByText(/^Each zone starts above/));
+    await page.getByLabel('Zone 5 from').fill('172');
+    await gone(page.getByText(/^Each zone starts above/));
+    await mine.close('Done');
+    await mine.overflow('Settings…');
+    assert.equal(await page.getByLabel('Zone 5 from').inputValue(), '172');
     await mine.shot('settings');
     await mine.restore('{"nothing":1}');
     await seen(page.getByText("This file isn't a Chalk backup."));
@@ -191,7 +240,7 @@ try {
     await mine.shot('restore');
     await button('Restore', mine.alert()).click();
     await seen(button('Log again'));
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     assert.equal(await page.locator('.tile').count(), 12);
     await mine.shot('library');
   });
@@ -208,7 +257,7 @@ try {
     assert.deepEqual(made.exercises.map(e => e.name).sort(), given.exercises.map(e => e.name).sort());
     const entries = b => b.exercises.flatMap(e => [...e.entries ?? [], ...(e.machines ?? []).flatMap(m => m.entries ?? [])]).length;
     assert.equal(entries(made), entries(given));
-    await mine.close('Cancel');
+    await mine.close('Done');
   });
 
   await test('search finds, and offers to create', async () => {
@@ -297,7 +346,7 @@ try {
     await page.getByRole('textbox', { name: 'Gym name' }).fill('Harbour');
     await mine.shot('new-gym');
     await button('Add').click();
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     await mine.overflow('Harbour', 'Manage gyms…');
     await mine.shot('gyms');
     await button(/machines\. Shows the machines at Riverside/).click();
@@ -317,7 +366,7 @@ try {
     await mine.close('Done');
     await seen(button('1 machine. Shows the machines at Harbour'));
     await mine.close('Done');
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
   });
 
   await test('an erg, and a machine whose name looks like one elsewhere', async () => {
@@ -335,10 +384,10 @@ try {
     await page.getByRole('group', { name: 'Harbour' }).getByRole('menuitem', { name: 'New machine here' }).click();
     await page.getByRole('textbox', { name: 'Optional' }).fill('Upstair');
     await button('Add', mine.alert()).click();
-    await seen(mine.alert().getByText('You have a Upstairs at Riverside — same model?'));
+    await seen(mine.alert().getByText('Same model as Upstairs at Riverside?'));
     await mine.shot('near-match');
     await button('Use Upstairs').click();
-    await seen(page.getByText('Nothing logged yet.'));
+    await seen(page.getByText(/^6:00 in Z4 at .* on Upstairs/));
     await mine.shot('nothing-on-machine');
     await mine.back();
     await mine.half('Strength');
@@ -365,15 +414,15 @@ try {
     await mine.shot('laps-typing');
     // Leaving with something typed asks first.
     await button('Cancel').click();
-    await seen(button('Keep Typing'));
+    await seen(button('Keep typing'));
     await mine.shot('discard');
-    await button('Keep Typing').click();
+    await button('Keep typing').click();
     // The incline is carried over, so the heart rate is already next, and three digits of it are all there can be.
     await mine.type('165');
     await mine.type('172');
     await mine.shot('laps-done');
     await button(/^Save/, mine.sheet()).click();
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     await page.waitForFunction(was => ![...document.querySelectorAll('.fact')].some(f => f.innerText === was), before);
     await button(/^Goal 14.6/).click();
     await mine.shot('endurance-goal');
@@ -409,13 +458,13 @@ try {
     await mine.shot('unit-change');
     await button(/^Convert/, mine.alert()).click();
     await button('Convert', mine.alert()).click();
-    await gone(page.locator('.sheet'));
-    await seen(page.getByText(/ lb/));
+    await gone(page.locator('dialog .sheet'));
+    await seen(page.getByText(/\slb/));
     await mine.overflow('Settings…');
     await page.getByRole('combobox', { name: 'Weights' }).selectOption('kg');
     await button(/^Convert/, mine.alert()).click();
     await button('Convert', mine.alert()).click();
-    await seen(page.getByText(/ kg/));
+    await seen(page.getByText(/\skg/));
   });
 
   await test('* offline it opens, logs, and syncs when it is back', async () => {
@@ -438,7 +487,7 @@ try {
     await mine.overflow('Settings…');
     await seen(page.getByText(/Offline · 1 change waiting/));
     await mine.shot('offline');
-    await mine.close('Cancel');
+    await mine.close('Done');
     await context.setOffline(false);
     await mine.synced();
   });
@@ -447,7 +496,7 @@ try {
     const { page, button, context } = mine;
     await context.clearCookies();
     await page.reload();
-    await seen(page.getByText('Signed out — what you log stays on this device.'));
+    await seen(page.getByText('Signed out', { exact: true }));
     await mine.shot('signed-out');
     await button(/^Signed out/).click();
     await gone(page.locator('.signed-out'));
@@ -472,8 +521,8 @@ try {
     await seen(mine.button(/^Deadlift, .*222.5 kilograms/));
     // Signing out empties the device and closes the session.
     await theirs.overflow('Settings…');
-    await theirs.button('Sign out').click();
-    await theirs.button('Sign Out', theirs.alert()).click();
+    await theirs.button('Sign out').first().click();
+    await theirs.button('Sign out', theirs.alert()).click();
     await seen(theirs.button('Sign in with a passkey'));
     assert.equal(await theirs.page.evaluate(() => fetch('/api/sync', { method: 'POST', body: '{}' }).then(r => r.status)), 401);
   });
@@ -502,7 +551,7 @@ try {
     await mine.half('Endurance');
     await button(/^Rower, /).click();
     await button('Log').click();
-    await seen(page.locator('.sheet .day-picker', { hasText: 'today' }));
+    await seen(page.locator('dialog .sheet .day-picker', { hasText: 'today' }));
     await mine.shot('laps-day');
     await mine.close('Cancel');
     await mine.back();
@@ -525,7 +574,7 @@ try {
     await seen(mine.alert().getByText(/^This replaces/));
     await button('Restore', mine.alert()).click();
     await seen(button(/^Leg Curl, /));
-    await gone(page.locator('.sheet'));
+    await gone(page.locator('dialog .sheet'));
     // What it replaced was put aside first.
     await mine.synced();
     assert.equal((await page.evaluate(() => fetch('/api/backups', { method: 'POST', body: '{}' }).then(r => r.json()))).backups.length, 3);
@@ -540,10 +589,10 @@ try {
     await seen(page.getByText('this device'));
     await mine.shot('devices');
     await button('Sign out everywhere else').click();
-    await button('Sign Out', mine.alert()).click();
+    await button('Sign out', mine.alert()).click();
     await gone(button('Sign out everywhere else'));
     await mine.close('Done');
-    await mine.close('Cancel');
+    await mine.close('Done');
     await lost.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await seen(lost.page.locator('.signed-out'));
   });
@@ -559,11 +608,11 @@ try {
     const { exercises } = JSON.parse((await (await ask()).json()).result.content[0].text);
     assert(exercises.some(e => e.name === 'Bench Press' && e.repMaxes[1] > 0));
     await button('Turn off').click();
-    await button('Turn Off', mine.alert()).click();
+    await button('Turn off', mine.alert()).click();
     await seen(button('Make a link'));
     assert.equal((await ask()).status, 404);
     await mine.close('Done');
-    await mine.close('Cancel');
+    await mine.close('Done');
   });
 
   // The files are the server's own, so only the usual way of running it can change one.
@@ -602,9 +651,9 @@ try {
     const { page, button } = mine;
     await button(/^Overhead Press, /).click();
     const address = page.url();
-    await mine.overflow('Rename');
+    await mine.overflow('Rename…');
     await page.getByRole('textbox', { name: 'Name' }).fill('Press');
-    await button('Save', mine.alert()).click();
+    await button('Rename', mine.alert()).click();
     await seen(page.locator('.detail-name', { hasText: /^Press$/ }));
     await mine.overflow('Delete exercise');
     await mine.shot('delete');
@@ -628,14 +677,37 @@ try {
     const desk = await use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false }, await mine.passkeys());
     await desk.button('Sign in with a passkey').click();
     await seen(desk.button('Log again'));
+    // The one logged last stands beside the library, then whichever is opened, and the way back is the browser's.
+    const beside = name => seen(desk.page.locator('.detail .detail-name', { hasText: name }));
+    const last = await desk.page.locator('.resume-name').innerText();
+    await beside(last);
+    assert.equal(new URL(desk.page.url()).pathname, '/');
+    await seen(desk.page.locator('.tile[aria-current]', { hasText: last }));
     await desk.shot('desktop');
-    await desk.button('More').click();
+    await desk.page.locator('.tile', { hasText: 'Bench Press' }).click();
+    await beside('Bench Press');
+    await desk.half('Endurance');
+    await beside('Treadmill');
+    await desk.shot('desktop-endurance');
+    await desk.half('Strength');
+    await beside(last);
+    await desk.page.locator('.tile', { hasText: 'Bench Press' }).click();
+    await desk.button('Log', desk.page.locator('.detail')).click();
+    await desk.close('Cancel');
+    // Made narrow it is a phone's one screen, and the library is behind.
+    await desk.page.setViewportSize({ width: 600, height: 860 });
+    await seen(desk.page.locator('.library[inert]'));
+    await desk.button('Back').click();
+    await gone(desk.page.locator('.detail'));
+    await desk.page.setViewportSize({ width: 1280, height: 860 });
+    await seen(desk.page.locator('.detail'));
+    await desk.button('More').first().click();
     await desk.shot('desktop-menu');
     await desk.item('Settings…');
     await desk.shot('desktop-sheet');
     // A click beside a sheet closes it, as does Escape.
     await desk.page.mouse.click(40, 400);
-    await gone(desk.page.locator('.sheet'));
+    await gone(desk.page.locator('dialog .sheet'));
   });
 
   await test('nothing went wrong on the way', async () => {

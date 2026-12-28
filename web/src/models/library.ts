@@ -4,7 +4,7 @@ import {
   cleaned, halfOf, isErg, latestInterval, latestLift, type Entry, type Exercise, type Group, type Gym,
 } from '../domain/graph';
 import {
-  heartRates, intervalText, liftText, spokenFullInterval, spokenInterval, spokenLift,
+  intervalText, liftText, spokenFullInterval, spokenInterval, spokenLift,
 } from '../domain/last-entry';
 import { folded } from '../domain/name-match';
 import { byRecency, inGroupOrder } from '../domain/recency';
@@ -26,7 +26,7 @@ export interface Tile {
   subtitle: { done: string; day: string; spoken: string } | null;
 }
 export interface Section { id: string | null; title: string; tiles: Tile[]; spokenHeader: string }
-export interface Resume { exercise: Exercise; text: string; spoken: string; ring: { progress: number; isReached: boolean } | null }
+export interface Resume { exercise: Exercise; done: string; day: string; spoken: string; ring: { progress: number; isReached: boolean } | null }
 export interface Library { tiles: Tile[]; sections: Section[]; resume: Resume | null }
 
 function tileOf(exercise: Exercise, store: Store, asOf?: Instant): Tile {
@@ -41,7 +41,7 @@ function tileOf(exercise: Exercise, store: Store, asOf?: Instant): Tile {
     : spokenLift(last, store.weightUnit);
   return { exercise, last, subtitle: { done, day, spoken: `${spoken}, ${day}` } };
 }
-function resumeOf({ exercise, last }: Tile, store: Store, asOf?: Instant): Resume | null {
+function resumeOf({ exercise, last, subtitle }: Tile, store: Store, asOf?: Instant): Resume | null {
   if (!last) return null;
   const scope = scopeOf(exercise, last.machine);
   const goal = scope && goalOn(scope, store.zones, store.distanceUnit);
@@ -49,9 +49,7 @@ function resumeOf({ exercise, last }: Tile, store: Store, asOf?: Instant): Resum
   const { unit } = exercise;
   return {
     exercise,
-    text: unit
-      ? `${intervalText(last, unit, store.distanceUnit, true)} · ${heartRates(last)} · ${day}`
-      : `${liftText(last, store.weightUnit)} · ${day}`,
+    done: subtitle!.done, day,
     spoken: unit ? spokenFullInterval(last, unit, store.distanceUnit, asOf) : `${spokenLift(last, store.weightUnit)}, ${day}`,
     ring: goal && { progress: goal.progress, isReached: goal.isReached },
   };

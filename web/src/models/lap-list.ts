@@ -81,10 +81,6 @@ export class LapListModel {
     if (this.editing) return 'Discard changes?';
     return this.rows.length === 1 ? 'Discard this entry?' : `Discard ${this.rows.length} entries?`;
   }
-  get discardButton() {
-    if (this.editing) return 'Discard Changes';
-    return this.rows.length === 1 ? 'Discard Entry' : `Discard ${this.rows.length} Entries`;
-  }
 
   /** What is wrong with the row in hand, or the zone its average falls in. */
   get line(): { isProblem: boolean; text: string; spoken: string } | null {

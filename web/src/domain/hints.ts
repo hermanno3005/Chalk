@@ -16,8 +16,6 @@ import { zoneOf, type Zones } from './zones';
 
 /** What another machine of the same exercise says, shown where this one has nothing yet. */
 export interface Hint { text: string; spoken: string }
-export const emptyStateLine = (hint: Hint) => `No entries here — ${hint.text}`;
-export const spokenEmptyStateLine = (hint: Hint) => `No entries here. ${hint.spoken}`;
 
 const hintReps = 5;
 const siblingOf = (exercise: Exercise, machine: Machine | null) =>

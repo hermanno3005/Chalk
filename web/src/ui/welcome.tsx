@@ -7,14 +7,13 @@ import { Segmented } from './form';
 import { pickBackup } from './restore';
 import { theStore, useSync } from './session';
 
-function Welcome({ title, detail, children, foot }: {
-  title: string; detail?: string; children?: ComponentChildren; foot?: ComponentChildren;
+function Welcome({ title, children, foot }: {
+  title?: string; children?: ComponentChildren; foot?: ComponentChildren;
 }) {
   return (
     <div class="welcome">
       <div class="welcome-middle">
-        <h1>{title}</h1>
-        {detail && <p>{detail}</p>}
+        {title && <h1>{title}</h1>}
         {children}
       </div>
       {foot}
@@ -56,7 +55,7 @@ export function SignInScreen() {
         title="Chalk"
         foot={(
           <button type="button" class="text-button foot" onClick={() => setFirst(!isFirst)}>
-            {isFirst ? 'I already have a passkey' : 'Set up with a setup code…'}
+            {isFirst ? 'Sign in with a passkey' : 'Setup code…'}
           </button>
         )}
       >
@@ -82,10 +81,8 @@ export function FirstSyncScreen() {
   const sync = useSync(), isStuck = sync.state === 'offline' || sync.state === 'failed';
   return (
     <main class="screen">
-      <Welcome
-        title={isStuck ? 'Not here yet' : 'One moment'}
-        detail={isStuck ? "Chalk couldn't fetch your record." : undefined}
-      >
+      <Welcome title={isStuck ? "Couldn't load your record" : undefined}>
+        {!isStuck && <p class="loading" role="status">Loading…</p>}
         {isStuck && <button type="button" class="prominent large" onClick={() => void sync.now()}>Try again</button>}
       </Welcome>
     </main>
@@ -118,13 +115,9 @@ export function OnboardingScreen() {
 }
 
 export function EmptyLibrary({ half, onCreate }: { half: Half; onCreate: () => void }) {
-  return half === 'strength' ? (
-    <Welcome
-      title="Keep the exercises you actually do"
-    ><button type="button" class="prominent large" onClick={onCreate}>Add your first exercise</button></Welcome>
-  ) : (
-    <Welcome
-      title="Calibrate the machines you train on"
-    ><button type="button" class="prominent large" onClick={onCreate}>Add your first erg</button></Welcome>
+  return (
+    <Welcome>
+      <button type="button" class="prominent large" onClick={onCreate}>Add your first {half === 'strength' ? 'exercise' : 'erg'}</button>
+    </Welcome>
   );
 }

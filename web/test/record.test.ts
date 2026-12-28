@@ -124,7 +124,7 @@ describe('another unit', () => {
     const { f, squat } = await library_();
     relabel(f.store, toPounds);
     expect(f.ex(squat).goalWeight).toBe(120);
-    expect(library(f.store, 'strength').resume?.text).toBe('5 × 100 lb · yesterday');
+    expect(library(f.store, 'strength').resume?.done).toBe('5 × 100 lb');
   });
   it('converts every weight and strength goal, and nothing else', async () => {
     const { f, squat } = await library_();
@@ -152,7 +152,7 @@ describe('another unit', () => {
     const file = makeBackup(f.store, twelfthOfMarch), other = await Fixture.make();
     new Restore(other.store, file).replace();
     expect(makeBackup(other.store, twelfthOfMarch)).toBe(file);
-    expect(library(other.store, 'strength').resume).toMatchObject({ text: '24 reps · today', spoken: '24 reps at bodyweight, today' });
+    expect(library(other.store, 'strength').resume).toMatchObject({ done: '24 reps', spoken: '24 reps at bodyweight, today' });
     expect(other.ex(pullUp)).toMatchObject({ goalReps: 30, goalWeight: 0 });
   });
   it('converts every speed and speed goal, and nothing else', async () => {
@@ -168,6 +168,9 @@ describe('another unit', () => {
     expect([isWritten(f.store, toPounds), isWritten(f.store, toMiles)]).toEqual([false, false]);
     f.goal(f.machine(f.erg('Treadmill'), f.gym('X')), { goalZone: 2, goalDuration: 1800, goalIntensity: 10, goalIncline: 0 });
     expect(isWritten(f.store, toMiles)).toBe(true);
-    expect(unitChangeText(toMiles)).toMatchObject({ title: 'Write distances in miles?', relabel: 'Relabel as miles', convert: 'Convert to miles…' });
+    expect(unitChangeText(toMiles)).toMatchObject({
+      title: 'Write distances in miles?', relabel: 'Relabel as miles', convert: 'Convert to miles…', message: 'Relabel: 10 km/h becomes 10 mph\nConvert: 10 km/h becomes 6.2 mph',
+    });
+    expect(unitChangeText(toPounds).message).toBe('Relabel: 100 kg becomes 100 lb\nConvert: 100 kg becomes 220 lb');
   });
 });

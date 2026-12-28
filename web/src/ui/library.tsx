@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Half } from '../domain/rows';
 import { isErg } from '../domain/graph';
-import { unbrokenAtSlashes } from '../domain/text';
+import { keptTogether } from '../domain/text';
 import { LapListModel } from '../models/lap-list';
 import { assign, groupsOf, lastOf, library, search, ungrouped, type Resume, type Section, type Tile } from '../models/library';
 import { LogSheetModel } from '../models/log-sheet';
@@ -14,24 +14,30 @@ import { Icon } from './icons';
 import { LapListSheet, LogSheet } from './log';
 import { openMenu, present } from './overlay';
 import { GoalDonut } from './parts';
-import { openExercise } from './route';
+import { goHome, openExercise } from './route';
 import { theSync, useSignedOut, useStore } from './session';
 import { useDragToGroup } from './drag';
 import { EmptyLibrary, enter, usePasskey } from './welcome';
 
 const halves = [{ value: 'strength' as Half, label: 'Strength' }, { value: 'endurance' as Half, label: 'Endurance' }];
 
-export function LibraryScreen({ isBehind }: { isBehind: boolean }) {
+/** Alone, or behind an exercise; or, on a wide screen, with one `beside` it. */
+export function LibraryScreen({ isBehind, beside }: { isBehind?: boolean; beside?: string | null }) {
   const store = useStore(), { half } = store;
   const [query, setQuery] = useState('');
   const [isArranging, arrange] = useState(false);
   const { tiles, sections, resume } = useMemo(() => library(store, half), [store.revision, half]);
   const isSearching = query.trim() !== '';
   const open = (id: string) => { openExercise(id); setQuery(''); };
-  const show = (half: Half) => { arrange(false); setQuery(''); store.half = half; };
+  const show = (half: Half) => {
+    arrange(false);
+    setQuery('');
+    if (beside) goHome();
+    store.half = half;
+  };
   const noun = half === 'endurance' ? 'erg' : 'exercise';
   return (
-    <main class="screen library" inert={isBehind}>
+    <div class="screen library" role={beside ? 'navigation' : 'main'} aria-label={beside ? 'Library' : undefined} inert={isBehind}>
       <nav class="bar">
         <Segmented class="half-switch glass" label="Half" options={halves} value={half} onPick={show} />
         <div class="glass group">
@@ -55,7 +61,7 @@ export function LibraryScreen({ isBehind }: { isBehind: boolean }) {
         <SignedOut />
         {isSearching ? <Results matches={search(tiles, query)} query={query.trim()} half={half} onOpen={open} />
           : sections.length ? (
-            <Grid store={store} half={half} sections={sections} resume={isArranging ? null : resume} isArranging={isArranging} onOpen={open} />
+            <Grid store={store} half={half} sections={sections} resume={isArranging ? null : resume} isArranging={isArranging} beside={beside} onOpen={open} />
           ) : <EmptyLibrary half={half} onCreate={() => createSheet(half)} />}
       </div>
       <div class="search-bar">
@@ -70,12 +76,12 @@ export function LibraryScreen({ isBehind }: { isBehind: boolean }) {
           {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><Icon name="clear" /></button>}
         </label>
       </div>
-    </main>
+    </div>
   );
 }
 
-function Grid({ store, half, sections, resume, isArranging, onOpen }: {
-  store: Store; half: Half; sections: Section[]; resume: Resume | null; isArranging: boolean; onOpen: (id: string) => void;
+function Grid({ store, half, sections, resume, isArranging, beside, onOpen }: {
+  store: Store; half: Half; sections: Section[]; resume: Resume | null; isArranging: boolean; beside?: string | null; onOpen: (id: string) => void;
 }) {
   const groups = groupsOf(store, half);
   const { target, handlers } = useDragToGroup((id, groupID) => assign(store, id, store.graph.groups.get(groupID ?? '') ?? null));
@@ -91,7 +97,7 @@ function Grid({ store, half, sections, resume, isArranging, onOpen }: {
           <div class="tile-grid">
             {section.tiles.map(tile => (
               <TileView
-                key={tile.exercise.id} tile={tile} drag={handlers(tile.exercise.id)} onOpen={() => onOpen(tile.exercise.id)}
+                key={tile.exercise.id} tile={tile} isOpen={tile.exercise.id === beside} drag={handlers(tile.exercise.id)} onOpen={() => onOpen(tile.exercise.id)}
                 picker={isArranging && (
                   <Picker
                     label={`Group for ${tile.exercise.name}`} value={tile.exercise.group?.id ?? null}
@@ -107,42 +113,48 @@ function Grid({ store, half, sections, resume, isArranging, onOpen }: {
     </div>
   );
 }
-function TileView({ tile: { exercise, subtitle }, picker, drag, onOpen }: {
-  tile: Tile; picker: preact.JSX.Element | false; drag: object; onOpen: () => void;
+function TileView({ tile: { exercise, subtitle }, isOpen, picker, drag, onOpen }: {
+  tile: Tile; isOpen: boolean; picker: preact.JSX.Element | false; drag: object; onOpen: () => void;
 }) {
   const content = (
     <>
       <span class="tile-name"><span>{exercise.name}</span>{picker}</span>
       {subtitle && (
         <span class="tile-subtitle" role={picker ? undefined : 'presentation'}>
-          <span>{keptTogether(subtitle.done)}</span><span class="tile-day">{subtitle.day}</span>
+          <Last {...subtitle} />
         </span>
       )}
     </>
   );
   return picker
     ? <div class="tile" {...drag}>{content}</div>
-    : <button type="button" class="tile" aria-label={`${exercise.name}, ${subtitle?.spoken ?? 'Nothing logged yet'}`} {...drag} onClick={onOpen}>{content}</button>;
+    : (
+      <button
+        type="button" class="tile" aria-current={isOpen || undefined} aria-label={`${exercise.name}, ${subtitle?.spoken ?? 'Nothing logged yet'}`}
+        {...drag} onClick={onOpen}
+      >{content}</button>
+    );
 }
-/** Breaks before `×`, `at` and `·`, never inside a number and its unit. */
-const keptTogether = (text: string) => text.replaceAll(' ', '\u00a0').replaceAll('/', '/\u2060')
-  .replace(/\u00a0(×|at|·)\u00a0/g, '\u00a0$1 ');
+/** What was done and when. A dot parts them on one line, and is gone where the day takes a line of its own. */
+function Last({ done, day }: { done: string; day: string }) {
+  return <><span>{keptTogether(done)}</span><span class="tile-day">{day}</span></>;
+}
 
-function ResumeCard({ resume: { exercise, text, spoken, ring }, store, onOpen }: {
+function ResumeCard({ resume: { exercise, done, day, spoken, ring }, store, onOpen }: {
   resume: Resume; store: Store; onOpen: (id: string) => void;
 }) {
   const logAgain = () => {
     const machine = lastOf(exercise)?.machine ?? null;
     present(isErg(exercise)
       ? <LapListSheet model={new LapListModel(store, exercise, machine)} />
-      : <LogSheet model={new LogSheetModel(store, exercise, machine)} onSaved={() => {}} />);
+      : <LogSheet model={new LogSheetModel(store, exercise, machine)} />);
   };
   return (
     <div class="resume">
       <button type="button" class="resume-open" aria-label={`${exercise.name}, ${spoken}. Opens this exercise`} onClick={() => onOpen(exercise.id)}>
         <span class="resume-name">{exercise.name}</span>
         <span class="resume-last">
-          <span class="donut-slot">{ring && <GoalDonut {...ring} />}</span><span>{unbrokenAtSlashes(text)}</span>
+          {ring && <GoalDonut {...ring} />}<span class="tile-subtitle"><Last done={done} day={day} /></span>
         </span>
       </button>
       <button type="button" class="prominent" onClick={logAgain}>Log again</button>
@@ -173,7 +185,7 @@ function SignedOut() {
   if (!isSignedOut) return null;
   return (
     <button type="button" class="signed-out" disabled={isBusy} onClick={() => use(signIn)}>
-      <Icon name="person" /><span>{problem ?? 'Signed out — what you log stays on this device.'}</span><b>Sign in</b>
+      <Icon name="person" /><span>{problem ?? 'Signed out'}</span><b>Sign in</b>
     </button>
   );
 }

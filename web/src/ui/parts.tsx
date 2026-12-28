@@ -5,7 +5,7 @@ import type { GoalLine } from '../domain/goals';
 import { machineCaption, machineName, spokenMachineCaption, type Gym, type Machine } from '../domain/graph';
 import type { MenuSection as MachineSection } from '../domain/machine-menu';
 import { matchWarning, type ModelMatch } from '../domain/name-match';
-import { decimalSeparator, unbrokenAtSlashes } from '../domain/text';
+import { decimalSeparator, keptTogether } from '../domain/text';
 import type { Key, TwoStageNumber } from '../domain/two-stage-number';
 import { NewGymSheet } from './create';
 import { Icon } from './icons';
@@ -25,7 +25,7 @@ export function GoalLineButton({ line, onPress }: { line: GoalLine; onPress: () 
   return (
     <button type="button" class={`goal-line ${line.isReached ? 'reached' : ''}`} aria-label={`${line.spoken}. Change the goal`} onClick={onPress}>
       <GoalDonut progress={line.progress} isReached={line.isReached} />
-      <span>{unbrokenAtSlashes(line.text)}</span>
+      <span>{keptTogether(line.text)}</span>
     </button>
   );
 }

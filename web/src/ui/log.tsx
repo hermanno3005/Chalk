@@ -4,7 +4,7 @@ import type { Gym } from '../domain/graph';
 import type { Cell, LapListModel } from '../models/lap-list';
 import type { LogSheetModel, MachineCaption } from '../models/log-sheet';
 import { Icon } from './icons';
-import { alert, BarButton, CancelButton, Sheet, useDismiss } from './overlay';
+import { alert, BarButton, CancelButton, Sheet, toast, useDismiss } from './overlay';
 import { DayPicker, GiantNumber, GoalDonut, keyOf, Keypad, MachineCaptionButton, machinePicker, nameMachine, NumberInput, numberKeys, RepsBack } from './parts';
 import { holdBack } from './route';
 import { useRerender, useStore } from './session';
@@ -28,7 +28,7 @@ function CaptionMenu({ model, onSelect, onChange }: {
   );
 }
 
-export function LogSheet({ model, onSaved }: { model: LogSheetModel; onSaved: () => void }) {
+export function LogSheet({ model }: { model: LogSheetModel }) {
   const store = useStore(), rerender = useRerender();
   // Gone on another device meanwhile.
   if (!store.graph.exercises.has(model.caption.exerciseID)) return null;
@@ -40,7 +40,7 @@ export function LogSheet({ model, onSaved }: { model: LogSheetModel; onSaved: ()
       onKey={numberKeys(number, rerender, () => { if (number.stage === 'reps') number.advance(); })}
       trailing={number.stage === 'reps'
         ? <BarButton label="Next" isProminent isDisabled={!number.canAdvance} onPress={advance} />
-        : <SaveButton label="Save" isDisabled={!model.canSave} save={() => { if (model.save()) onSaved(); }} />}
+        : <SaveButton label="Save" isDisabled={!model.canSave} save={() => { if (model.save() && model.day) toast('Logged'); }} />}
     >
       <div class="number-header">
         {number.stage === 'weight' && <RepsBack number={number} onChange={rerender} />}
@@ -63,13 +63,13 @@ function SaveButton({ label, isDisabled, save }: { label: string; isDisabled: bo
   return <BarButton label={label} isProminent isDisabled={isDisabled} onPress={() => { save(); dismiss(); }} />;
 }
 
-export function LapListSheet({ model, onSaved }: { model: LapListModel; onSaved?: () => void }) {
+export function LapListSheet({ model }: { model: LapListModel }) {
   const store = useStore(), rerender = useRerender();
   const act = (change: () => void) => () => { change(); rerender(); };
   const close = useRef<() => void>(() => {});
   const ask = () => alert({
     title: model.discardQuestion,
-    buttons: [{ label: model.discardButton, role: 'destructive', onPress: () => close.current() }, { label: 'Keep Typing', role: 'cancel' }],
+    buttons: [{ label: 'Keep typing', role: 'cancel' }, { label: 'Discard', role: 'destructive', onPress: () => close.current() }],
   });
   const { isTouched } = model;
   useEffect(() => {
@@ -102,7 +102,7 @@ export function LapListSheet({ model, onSaved }: { model: LapListModel; onSaved?
     <Sheet
       title={model.title} class="lap-sheet" onHeld={isTouched ? ask : null}
       leading={<Closer close={close}>{dismiss => <BarButton label="Cancel" onPress={() => (isTouched ? ask() : dismiss())} />}</Closer>}
-      trailing={<SaveButton label={model.saveTitle} isDisabled={!model.canSave} save={() => { if (model.save()) onSaved?.(); }} />}
+      trailing={<SaveButton label={model.saveTitle} isDisabled={!model.canSave} save={() => { if (model.save() && model.day) toast('Logged'); }} />}
       onKey={event => {
         const key = keyOf(event);
         if (key !== null) model.type(key);
@@ -114,14 +114,14 @@ export function LapListSheet({ model, onSaved }: { model: LapListModel; onSaved?
     >
       <CaptionMenu model={model} onSelect={machine => model.selectMachine(machine)} onChange={rerender} />
       <div class="laps" ref={rows}>
-        <div class="lap-grid" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr)) 34px` }}>
+        <div class="lap-grid" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))${model.canDeleteRows ? ' 34px' : ''}` }}>
           {columns.map(field => <span key={field} class="lap-title" aria-hidden="true">{columnTitle(field, unit, distanceUnit)}</span>)}
-          <span />
+          {model.canDeleteRows && <span />}
           {model.rows.map((row, i) => [
             ...columns.map(field => cell({ row: i, field })),
-            model.canDeleteRows
-              ? <button type="button" key={row.id} class="remove" aria-label={`Delete row ${i + 1}`} onClick={act(() => model.deleteRow(i))}><Icon name="remove" /></button>
-              : <span key={row.id} />,
+            model.canDeleteRows && (
+              <button type="button" key={row.id} class="remove" aria-label={`Delete row ${i + 1}`} onClick={act(() => model.deleteRow(i))}><Icon name="remove" /></button>
+            ),
           ])}
         </div>
         {model.canAddRows && <button type="button" class="lap-add" onClick={act(() => model.addRow())}><Icon name="plus" />Add an entry</button>}

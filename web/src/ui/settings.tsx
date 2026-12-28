@@ -8,7 +8,7 @@ import type { SyncState } from '../store/sync';
 import { signIn, signOut } from './account';
 import { PickerRow, Section } from './form';
 import { Icon } from './icons';
-import { alert, BarButton, cancelButton, CancelButton, inform, present, Sheet, useDismiss } from './overlay';
+import { alert, cancelButton, DoneButton, inform, present, Sheet } from './overlay';
 import { DevicesSheet, KeptBackupsSheet, ReaderSheet } from './kept';
 import { pickBackup, saveBackup } from './restore';
 import { goHome } from './route';
@@ -18,7 +18,14 @@ import { distanceOptions, enter, usePasskey, weightOptions } from './welcome';
 export function SettingsSheet() {
   const store = useStore();
   const [bounds, setBounds] = useState<string[]>(() => (store.zones ?? ['', '', '', '']).map(String));
-  const zones = zonesFrom(bounds.map(b => (b ? Number(b) : null)));
+  const read = (bounds: string[]) => zonesFrom(bounds.map(b => (b ? Number(b) : null)));
+  // Kept as soon as all four make sense together.
+  const type = (at: number, typed: string) => {
+    const next = bounds.map((b, i) => (i === at ? typed : b)), zones = read(next);
+    setBounds(next);
+    if (zones && String(zones) !== String(store.zones)) store.write(w => w.set('heartRateZones', zones satisfies SettingRow['value']));
+  };
+  const isWrong = bounds.every(b => b.length > 1) && !read(bounds);
   const change = (to: UnitChange) => {
     if (!isWritten(store, to)) return relabel(store, to);
     const text = unitChangeText(to);
@@ -35,14 +42,9 @@ export function SettingsSheet() {
     });
   };
   return (
-    <Sheet
-      title="Settings" leading={<CancelButton />}
-      trailing={<SaveZones isDisabled={!zones} save={() => {
-        if (String(zones) !== String(store.zones)) store.write(w => w.set('heartRateZones', zones satisfies SettingRow['value']));
-      }} />}
-    >
+    <Sheet title="Settings" trailing={<DoneButton />}>
       <div class="form">
-        <Section title="Heart-rate zones">
+        <Section title="Heart-rate zones" footer={isWrong && <span role="alert" class="problem">Each zone starts above the last, within 40–230 bpm.</span>}>
           <p class="row labeled" aria-label={`Zone 1, below ${bounds[0] ? spokenHeartRate(Number(bounds[0])) : 'zone 2'}`}>
             <span>Z1</span><span class="quiet">below {bounds[0] ? `${bounds[0]} bpm` : 'Z2'}</span>
           </p>
@@ -56,7 +58,7 @@ export function SettingsSheet() {
                   onInput={event => {
                     const typed = event.currentTarget.value.replace(/\D/g, '').slice(0, 3);
                     event.currentTarget.value = typed;
-                    setBounds(bounds.map((b, at) => (at === i ? typed : b)));
+                    type(i, typed);
                   }}
                 /><span class="quiet" aria-hidden="true">bpm</span>
               </span>
@@ -80,11 +82,6 @@ export function SettingsSheet() {
 function OpensRow({ label, onOpen }: { label: string; onOpen: () => void }) {
   return <button type="button" class="row labeled" onClick={onOpen}><span>{label}</span><Icon name="right" class="small" /></button>;
 }
-function SaveZones({ isDisabled, save }: { isDisabled: boolean; save: () => void }) {
-  const dismiss = useDismiss();
-  return <BarButton label="Save" isProminent isDisabled={isDisabled} onPress={() => { save(); dismiss(); }} />;
-}
-
 const saidOf: Record<SyncState, string> = {
   synced: 'Up to date', syncing: 'Syncing…', offline: 'Offline', signedOut: 'Signed out', failed: "Couldn't sync",
 };
@@ -107,7 +104,7 @@ function AccountSection() {
     message: waiting
       ? `${plural(waiting, 'change')} on this device ${waiting === 1 ? "hasn't" : "haven't"} been synced yet and would be lost. Everything else stays in your account.`
       : 'Your record stays in your account and is removed from this device.',
-    buttons: [cancelButton, { label: 'Sign Out', role: 'destructive', onPress: () => void leave() }],
+    buttons: [cancelButton, { label: 'Sign out', role: 'destructive', onPress: () => void leave() }],
   });
   return (
     <Section title="Account" footer={problem && <span role="alert">{problem}</span>}>

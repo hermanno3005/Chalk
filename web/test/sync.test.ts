@@ -123,6 +123,24 @@ describe('syncing', () => {
     expect(b.f.ex(bench).entries).toHaveLength(2600);
     expect(a.requests).toBeLessThan(12);
   }, 30_000);
+  it('shows a record on a new device only once it is whole', async () => {
+    const a = await device('one'), b = await device('one');
+    const bench = a.f.exercise('Bench');
+    a.f.store.write(w => {
+      const base = { reps: 5, weight: 100, duration: 0, intensity: 0, incline: 0, averageHeartRate: 0, peakHeartRate: 0, machineId: null };
+      for (let i = 0; i < 2300; i++) w.put('entry', { ...base, id: `E${i}`, date: i, exerciseId: bench });
+    });
+    await a.now();
+    const seen = new Set<string>();
+    b.f.store.subscribe(() => seen.add(`${b.f.store.cursor === null} ${b.f.store.graph.entries.size}`));
+    b.f.exercise('Row');
+    await b.now();
+    expect([...seen].filter(s => s.startsWith('false'))).toEqual(['false 2300']);
+    // What was there already goes up after it.
+    await a.now();
+    expect([...a.f.store.graph.exercises.values()].map(e => e.name).sort()).toEqual(['Bench', 'Row']);
+  }, 30_000);
+
   it('finds a merged machine’s entries logged offline elsewhere', async () => {
     const a = await device('one'), b = await device('one');
     const press = a.f.exercise('Leg Press', 'gymBound'), gym = a.f.gym('X');

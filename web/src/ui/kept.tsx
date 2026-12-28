@@ -35,7 +35,7 @@ function Answered<T>({ title, answer, problem, children }: {
   return (
     <Sheet title={title} trailing={<DoneButton />}>
       <div class="form">
-        {answer ? children(answer.value) : <p class="row quiet" role="status">{problem ?? 'One moment…'}</p>}
+        {answer ? children(answer.value) : <p class="row quiet" role="status">{problem ?? <span class="loading">Loading…</span>}</p>}
       </div>
     </Sheet>
   );
@@ -67,8 +67,8 @@ export function KeptBackupsSheet() {
 export function DevicesSheet() {
   const { answer, problem, isBusy, change } = useAnswer<Device[]>(devices);
   const ask = (title: string, id?: string) => alert({
-    title, message: 'It can no longer read or change your account. What it already holds stays on it until Chalk is removed there.',
-    buttons: [cancelButton, { label: 'Sign Out', role: 'destructive', onPress: () => void change(() => signOutDevices(id)) }],
+    title, message: 'What it already holds stays on it.',
+    buttons: [cancelButton, { label: 'Sign out', role: 'destructive', onPress: () => void change(() => signOutDevices(id)) }],
   });
   return (
     <Answered title="Devices" answer={answer} problem={problem}>
@@ -76,7 +76,7 @@ export function DevicesSheet() {
         <>
           <Section>
             {all.map(({ id, name, seenAt, isThis }) => {
-              const said = name ?? 'Signed in before devices had names';
+              const said = name ?? 'Unknown device';
               return isThis
                 ? <p key={id} class="row labeled"><span>{said}</span><span class="quiet">this device</span></p>
                 : (
@@ -105,13 +105,13 @@ export function ReaderSheet() {
   const [link, setLink] = useState<string | null>(null);
   const make = () => change(async () => { setLink(await newReaderLink()); return reader(); });
   const askForNew = () => alert({
-    title: 'Make a new link?', message: 'The link there is now stops working.',
+    title: 'Make a new link?', message: 'The old link stops working.',
     buttons: [cancelButton, { label: 'Make', onPress: () => void make() }],
   });
   const askToEnd = () => alert({
-    title: 'Turn off access?', message: 'The link stops working at once.',
+    title: 'Turn off access?', message: 'The link stops working.',
     buttons: [cancelButton, {
-      label: 'Turn Off', role: 'destructive', onPress: () => void change(async () => { await endReader(); setLink(null); return null; }),
+      label: 'Turn off', role: 'destructive', onPress: () => void change(async () => { await endReader(); setLink(null); return null; }),
     }],
   });
   const copy = () => navigator.clipboard.writeText(link!).then(() => toast('Copied'), () => inform("Can't copy", 'Select the link and copy it by hand.'));

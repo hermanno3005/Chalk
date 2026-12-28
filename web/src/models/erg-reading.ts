@@ -72,7 +72,7 @@ export class ErgReading {
       : null;
   }
   /** What a zone with nothing in it says: which heart rates it wants, and its nearest neighbours. */
-  noLine(place: 'erg' | 'machine') {
+  get noLine() {
     const { selection, zones, unit, distance } = this;
     if (!selection || !zones || this.hasLine(selection.zone)) return null;
     const { zone, duration } = selection;
@@ -83,14 +83,14 @@ export class ErgReading {
       const point = other && nearest(duration, this.lines.get(other)!.points, p => p.duration);
       return point ? [{
         zone: other,
-        clause: `${clock(point.duration)} at ${intensityText(point.intensity, unit, distance, false)} — ${verdict}`,
+        clause: `${clock(point.duration)} at ${intensityText(point.intensity, unit, distance, false)}, ${verdict}`,
         spoken: `Zone ${other}, ${spokenDuration(point.duration)} at ${spokenIntensity(point.intensity, unit, distance)}, ${verdict}`,
       }] : [];
     });
     return {
-      title: `No Z${zone} on this ${place} yet.`,
+      title: `No Z${zone} yet`,
       detail: zoneRange(zones, zone),
-      spokenTitle: `No zone ${zone} on this ${place} yet.`,
+      spokenTitle: `No zone ${zone} yet`,
       spokenDetail: spokenZoneRange(zones, zone),
       quotes,
     };

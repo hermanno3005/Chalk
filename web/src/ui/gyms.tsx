@@ -59,11 +59,10 @@ function ManageGymsSheet() {
   return (
     <Sheet title="Gyms" trailing={<DoneButton />}>
       <div class="form">
-        {inUse.length + archived.length === 0 ? (
-          <Section><p class="row quiet">No gyms yet</p></Section>
-        ) : (
-          <Section title="Gyms">{inUse.map(row)}</Section>
-        )}
+        <Section>
+          {inUse.map(row)}
+          <button type="button" class="row action" onClick={() => present(<NewGymSheet onCreate={() => {}} />)}><Icon name="plus" />New gym…</button>
+        </Section>
         {archived.length > 0 && <Section title="Archived">{archived.map(row)}</Section>}
       </div>
     </Sheet>
@@ -77,7 +76,7 @@ function GymMachinesSheet({ gymID }: { gymID: string }) {
   return (
     <Sheet title={gym.name} trailing={<DoneButton />}>
       <div class="form">
-        {!sections.length && <Section><p class="row quiet">No machines yet</p></Section>}
+        {!sections.length && <Section><p class="row quiet">No machines</p></Section>}
         {sections.map(({ title, machines }) => (
           <Section key={title} title={title}>
             {machines.map(machine => (
@@ -141,7 +140,7 @@ function askAboutName(store: Store, machine: Machine, match: ModelMatch, mergeIn
 function askToMerge(store: Store, loser: Machine, sibling: Machine) {
   const merge = new MachineMerge(loser, sibling, store.distanceUnit);
   alert({
-    title: merge.question, message: merge.detail,
+    title: merge.question, message: "This can't be undone.",
     buttons: [{ label: 'Merge', role: 'destructive', onPress: () => merge.merge(store) }, cancelButton],
   });
 }

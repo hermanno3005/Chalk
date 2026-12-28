@@ -46,5 +46,6 @@ export function listed(parts: string[]): string | null {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-/** Keeps `km/h` and `4:15 /km` on one line. */
-export const unbrokenAtSlashes = (text: string) => text.replaceAll(' /', '\u00a0/').replaceAll('/', '/\u2060');
+/** Breaks before `×` and `at` and after `·`, never inside a number and its unit. */
+export const keptTogether = (text: string) => text.replaceAll(' ', '\u00a0').replaceAll('/', '/\u2060')
+  .replace(/\u00a0(×|at|·)\u00a0/g, '\u00a0$1 ');

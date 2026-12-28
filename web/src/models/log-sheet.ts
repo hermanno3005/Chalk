@@ -113,7 +113,7 @@ export class LogSheetModel {
     }
     const best = bestAtLeast(reps, this.entries);
     if (best === null) {
-      if (this.hint) return { kind: 'hint', text: `No history here — ${this.hint.text}`, spoken: `No history here. ${this.hint.spoken}` };
+      if (this.hint) return { kind: 'hint', text: this.hint.text, spoken: this.hint.spoken };
       return measured(`First entry at ${repsText(reps)}`);
     }
     if (weight !== null && weight > best) return measured(`Beats your ${reps}-rep best by ${writeWeight(weight - best, weightUnit)}`);

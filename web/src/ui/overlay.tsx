@@ -31,11 +31,19 @@ export function OverlayHost() {
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Plays it out, then says so; never waits longer than it lasts. */
-function leave(element: Element | null, frames: Keyframe, duration: number, then: () => void) {
-  if (!element || calm()) return then();
-  const animation = element.animate([{}, frames], { duration, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-  animation.onfinish = animation.oncancel = then;
+/** A sheet is gone the moment it closes. Only a picture of it slides away, over everything and in nobody's way. */
+function slideAway(card: HTMLElement | null) {
+  if (!card || calm()) return;
+  const picture = document.createElement('div'), copy = card.cloneNode(true) as HTMLElement;
+  picture.className = 'sheet-backdrop leaving';
+  picture.popover = 'manual';
+  picture.inert = true;
+  picture.appendChild(copy);
+  document.body.appendChild(picture);
+  picture.showPopover();
+  const scrolled = '.form, .laps', kept = card.querySelectorAll(scrolled);
+  copy.querySelectorAll(scrolled).forEach((part, i) => { part.scrollTop = kept[i].scrollTop; });
+  setTimeout(() => picture.remove(), 150);
 }
 function useModal(onCancel: () => void) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -77,20 +85,20 @@ export interface SheetProps {
   /** Asked instead of closing it, when closing would lose something. */
   onHeld?: (() => void) | null;
   onKey?: (event: KeyboardEvent) => void;
-  onDismissed?: () => void;
   class?: string;
   children: ComponentChildren;
 }
 export function Sheet(props: SheetProps) {
-  const { title, spokenTitle, leading, trailing, isShort, onHeld, onKey, onDismissed, children } = props;
+  const { title, spokenTitle, leading, trailing, isShort, onHeld, onKey, children } = props;
   const remove = useContext(Slot);
   const card = useRef<HTMLDivElement>(null);
   const titleID = useId();
   const dismiss = () => {
     if (!isOpen.current) return;
     isOpen.current = false;
-    dialog.current?.classList.add('leaving');
-    leave(card.current, { transform: 'translateY(100%)' }, 240, () => { dialog.current?.close(); remove(); onDismissed?.(); });
+    slideAway(card.current);
+    dialog.current?.close();
+    remove();
   };
   const attempt = () => (onHeld ? onHeld() : dismiss());
   const { dialog, isOpen, events } = useModal(attempt);
@@ -122,7 +130,7 @@ function useDragDown(card: { current: HTMLElement | null }, onPulled: () => void
     const pulled = event.clientY - from.current;
     from.current = null;
     if (!card.current) return;
-    card.current.style.transition = calm() ? '' : 'transform .25s cubic-bezier(.2,.8,.2,1)';
+    card.current.style.transition = calm() ? '' : 'transform .15s ease-out';
     if (event.type === 'pointerup' && pulled > 110) onPulled();
     card.current.style.transform = '';
   };
@@ -166,14 +174,19 @@ export const alert = (props: AlertProps) => present(<Alert {...props} />);
 export const inform = (title: string, message: string) => alert({ title, message, buttons: [{ label: 'OK', role: 'cancel' }] });
 export const cancelButton: AlertButton = { label: 'Cancel', role: 'cancel' };
 
-function Alert({ title, message, field, buttons }: AlertProps) {
+/** The way out goes left of what it is about, or under it where the buttons are stacked. */
+function Alert({ title, message, field, buttons: given }: AlertProps) {
+  const buttons = [...given.filter(b => b.role !== 'cancel'), ...given.filter(b => b.role === 'cancel')];
+  const isSideBySide = buttons.length === 2 && buttons.every(b => b.label.length < 15);
   const remove = useContext(Slot);
   const [typed, setTyped] = useState(field?.value ?? '');
   const [titleID, messageID] = [useId(), useId()];
   const press = (button: AlertButton | undefined) => {
     if (!isOpen.current) return;
     isOpen.current = false;
-    leave(dialog.current, { opacity: 0 }, 120, () => { dialog.current?.close(); remove(); button?.onPress?.(typed); });
+    dialog.current?.close();
+    remove();
+    button?.onPress?.(typed);
   };
   const { dialog, isOpen, events } = useModal(() => press(buttons.find(b => b.role === 'cancel')));
   const submit = (event: TargetedEvent<HTMLFormElement>) => {
@@ -194,8 +207,8 @@ function Alert({ title, message, field, buttons }: AlertProps) {
             onInput={event => setTyped(event.currentTarget.value)}
           />
         )}
-        <div class={`alert-buttons ${buttons.length === 2 && buttons.every(b => b.label.length < 15) ? 'side-by-side' : ''}`}>
-          {buttons.map(button => (
+        <div class={`alert-buttons ${isSideBySide ? 'side-by-side' : ''}`}>
+          {(isSideBySide ? buttons.toReversed() : buttons).map(button => (
             <button type="button" key={button.label} class={button.role} onClick={() => press(button)}>{button.label}</button>
           ))}
         </div>
@@ -223,7 +236,9 @@ function Menu({ anchor, label, sections }: { anchor: DOMRect; label: string; sec
   const close = (then?: () => void) => {
     if (!isOpen.current) return;
     isOpen.current = false;
-    leave(dialog.current, { opacity: 0 }, 100, () => { dialog.current?.close(); remove(); then?.(); });
+    dialog.current?.close();
+    remove();
+    then?.();
   };
   const { dialog, isOpen, events } = useModal(close);
   useLayoutEffect(() => {
@@ -264,8 +279,10 @@ function Menu({ anchor, label, sections }: { anchor: DOMRect; label: string; sec
     <dialog
       ref={dialog} class="menu" {...events} onKeyDown={move}
       onClick={event => {
-        const box = dialog.current!.getBoundingClientRect(), { clientX: x, clientY: y } = event;
-        if (event.target === dialog.current && (x < box.left || x > box.right || y < box.top || y > box.bottom)) close();
+        // An item that was picked has taken the menu away already.
+        if (!dialog.current || event.target !== dialog.current) return;
+        const box = dialog.current.getBoundingClientRect(), { clientX: x, clientY: y } = event;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) close();
       }}
     >
       <div role="menu" aria-label={inside?.label ?? label}>
@@ -303,7 +320,7 @@ export function Toast() {
       if (capsule.current?.matches(':popover-open')) capsule.current.hidePopover();
       capsule.current?.showPopover();
       clearTimeout(timer);
-      timer = setTimeout(() => { capsule.current?.hidePopover(); setText(''); }, 1400);
+      timer = setTimeout(() => { capsule.current?.hidePopover(); setText(''); }, 1200);
     };
   }, []);
   return (
