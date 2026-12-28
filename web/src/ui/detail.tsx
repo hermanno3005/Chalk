@@ -164,7 +164,7 @@ function ErgDetail({ store, erg }: { store: Store; erg: Exercise }) {
               <Picker
                 label="Incline" value={String(selection.incline)} onPick={incline => select({ incline: Number(incline) })}
                 options={reading.inclines.map(i => ({ value: String(i), label: `${inclineText(i)} %` }))}
-              ><span>{inclineText(selection.incline)} %</span><Icon name="upDown" class="small" /></Picker>
+              ><span>{keptTogether(`${inclineText(selection.incline)} %`)}</span><Icon name="upDown" class="small" /></Picker>
             )}
           </div>
           {readout ? (

@@ -2,6 +2,7 @@ import { Component, type ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { needsUnits, prepareRecord } from '../models/library';
 import { DetailScreen } from './detail';
+import { JoinScreen } from './join';
 import { LibraryScreen } from './library';
 import { inform, OverlayHost, Toast } from './overlay';
 import { useRoute } from './route';
@@ -19,7 +20,7 @@ export function App() {
   );
 }
 function Screens() {
-  const store = useStore(), isSignedOut = useSignedOut(), route = useRoute(), isWide = useWide();
+  const store = useStore(), isSignedOut = useSignedOut(), { route, invite } = useRoute(), isWide = useWide();
   // The groups are suggested only once the account has said whether it has any.
   const isRead = store.accountID !== null && store.cursor !== null;
   useEffect(() => { if (isRead) prepareRecord(store); }, [isRead, store.accountID]);
@@ -29,6 +30,7 @@ function Screens() {
     store.clearFailure();
   }, [store.failure]);
 
+  if (invite !== null) return <JoinScreen invite={invite} />;
   if (!store.accountID) return <SignInScreen />;
   if (!isRead) return isSignedOut ? <SignInScreen /> : <FirstSyncScreen />;
   if (needsUnits(store)) return <OnboardingScreen />;

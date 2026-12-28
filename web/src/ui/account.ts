@@ -29,10 +29,11 @@ export async function signIn(): Promise<string> {
   const response = await ceremony(() => startAuthentication({ optionsJSON }));
   return (await post('/api/signin', { response })).account;
 }
-export async function createPasskey(code: string): Promise<string> {
-  const optionsJSON = await post('/api/register/options', { code });
+/** With the owner's setup code, or an invite. */
+export async function createPasskey(proof: { code: string } | { invite: string }): Promise<string> {
+  const optionsJSON = await post('/api/register/options', proof);
   const response = await ceremony(() => startRegistration({ optionsJSON }));
-  return (await post('/api/register', { code, response })).account;
+  return (await post('/api/register', { ...proof, response })).account;
 }
 export const signOut = () => post('/api/signout', {});
 
@@ -52,3 +53,15 @@ export interface Reader { createdAt: number; seenAt: number | null }
 export const reader = async (): Promise<Reader | null> => (await post('/api/reader', {})).reader;
 export const newReaderLink = async (): Promise<string> => (await post('/api/reader/new', {})).link;
 export const endReader = () => post('/api/reader/end', {});
+
+// MARK: the people in it
+
+export interface Invited { account: string; name: string }
+export const invitedBy = (invite: string): Promise<Invited> => post('/api/invite', { invite });
+
+export interface Person { id: string; name: string; hasJoined: boolean; seenAt: number | null; invitedUntil: number | null }
+export const people = async (): Promise<Person[]> => (await post('/api/people', {})).people;
+export const invite = (name: string): Promise<{ link: string; people: Person[] }> => post('/api/people/invite', { name });
+export const inviteAgain = (id: string): Promise<{ link: string; people: Person[] }> => post('/api/people/invite-again', { id });
+export const removePerson = async (id: string): Promise<Person[]> => (await post('/api/people/remove', { id })).people;
+export const deleteAccount = () => post('/api/account/delete', {});

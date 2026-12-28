@@ -38,6 +38,7 @@ function slideAway(card: HTMLElement | null) {
   picture.className = 'sheet-backdrop leaving';
   picture.popover = 'manual';
   picture.inert = true;
+  picture.ariaHidden = 'true';
   picture.appendChild(copy);
   document.body.appendChild(picture);
   picture.showPopover();

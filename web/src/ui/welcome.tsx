@@ -7,7 +7,7 @@ import { Segmented } from './form';
 import { pickBackup } from './restore';
 import { theStore, useSync } from './session';
 
-function Welcome({ title, children, foot }: {
+export function Welcome({ title, children, foot }: {
   title?: string; children?: ComponentChildren; foot?: ComponentChildren;
 }) {
   return (
@@ -60,7 +60,7 @@ export function SignInScreen() {
         )}
       >
         {isFirst ? (
-          <form class="setup" onSubmit={event => { event.preventDefault(); void use(() => createPasskey(code)); }}>
+          <form class="setup" onSubmit={event => { event.preventDefault(); void use(() => createPasskey({ code })); }}>
             <input
               type="password" class="setup-code" aria-label="Setup code" placeholder="Setup code" value={code}
               autocomplete="off" onInput={event => setCode(event.currentTarget.value)}

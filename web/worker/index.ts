@@ -1,4 +1,5 @@
 import { backUpEveryone, keptBackups, makeBackup, readBackup } from './backups';
+import { deleteAccount, invite, inviteAgain, invitedBy, ownerOnly, peopleIn, removePerson } from './people';
 import { answerReader, endReader, newReader, readerState } from './reader';
 import { deviceName, devicesOf, doorFor, endDevices, endSession, sessionOf, type Session } from './sessions';
 import { sync } from './sync';
@@ -56,12 +57,19 @@ async function route(request: Request, url: URL, env: Env): Promise<Response> {
     case '/api/signin/options': return (await passkeys()).signInOptions(url, env);
     case '/api/signin': return (await passkeys()).signIn(fields, url, deviceName(request), env);
     case '/api/signout': return endSession(request, env);
+    case '/api/invite': {
+      const { accountID, name } = await invitedBy(fields.invite, env);
+      return Response.json({ account: accountID, name });
+    }
   }
   if (url.pathname === '/api/sync') {
     const { response, session } = await sync(fields, await doorFor(request, env), env);
     return renewed(response, session);
   }
   const session = await sessionOf(request, env), { accountID } = session;
+  // It ends the session as well, so there is nothing to renew.
+  if (url.pathname === '/api/account/delete') return deleteAccount(session, env);
+  if (url.pathname.startsWith('/api/people')) await ownerOnly(session, env);
   const response = await (async () => {
     switch (url.pathname) {
       case '/api/backups': return Response.json({ backups: await keptBackups(accountID, env) });
@@ -72,6 +80,10 @@ async function route(request: Request, url: URL, env: Env): Promise<Response> {
       case '/api/reader': return Response.json({ reader: await readerState(session, env) });
       case '/api/reader/new': return Response.json(await newReader(session, url, env));
       case '/api/reader/end': await endReader(session, env); return Response.json({ reader: null });
+      case '/api/people': return Response.json({ people: await peopleIn(env) });
+      case '/api/people/invite': return Response.json({ ...await invite(fields.name, url, env), people: await peopleIn(env) });
+      case '/api/people/invite-again': return Response.json({ ...await inviteAgain(fields.id, url, env), people: await peopleIn(env) });
+      case '/api/people/remove': await removePerson(fields.id, env); return Response.json({ people: await peopleIn(env) });
       default: throw new HTTPError(404, 'Nothing here.');
     }
   })();

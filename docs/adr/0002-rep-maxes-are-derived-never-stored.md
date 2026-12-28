@@ -11,7 +11,7 @@ is the derivation working, not data being lost.
 Materialising rep-maxes on `Exercise` (or on a `Machine`) and updating them on write is
 the obvious optimisation and was rejected. It has to be invalidated on every edit and
 every delete — and editing is not an edge case here, because entry validation deliberately
-accepts anything above `reps >= 1` and `weight > 0`, which makes correcting a typo the
+accepts anything above `reps >= 1` and `weight >= 0`, which makes correcting a typo the
 supported path rather than a rare repair. A stored best that fails to recompute after a
 deletion is a wrong number displayed with total confidence, in the one place the app
 exists to be right about.

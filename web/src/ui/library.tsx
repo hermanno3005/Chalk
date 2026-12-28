@@ -38,7 +38,7 @@ export function LibraryScreen({ isBehind, beside }: { isBehind?: boolean; beside
   const noun = half === 'endurance' ? 'erg' : 'exercise';
   return (
     <div class="screen library" role={beside ? 'navigation' : 'main'} aria-label={beside ? 'Library' : undefined} inert={isBehind}>
-      <nav class="bar">
+      <div class="bar">
         <Segmented class="half-switch glass" label="Half" options={halves} value={half} onPick={show} />
         <div class="glass group">
           <button type="button" aria-label={`New ${noun}`} onClick={() => createSheet(half)}><Icon name="plus" /></button>
@@ -55,7 +55,7 @@ export function LibraryScreen({ isBehind, beside }: { isBehind?: boolean; beside
             ><Icon name="more" /></button>
           )}
         </div>
-      </nav>
+      </div>
       <div class="library-scroll">
         <h1 class="spoken">{half === 'strength' ? 'Strength' : 'Endurance'}</h1>
         <SignedOut />

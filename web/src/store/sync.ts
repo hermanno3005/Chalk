@@ -4,7 +4,7 @@ import type { Store } from './store';
 const batchSize = 500;
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'signedOut' | 'failed';
-export interface SyncAnswer { cursor: number; more: boolean; reset: boolean; changes: Omit<StoredRow, 'pending'>[] }
+export interface SyncAnswer { cursor: number; more: boolean; reset: boolean; isOwner: boolean; changes: Omit<StoredRow, 'pending'>[] }
 
 /** Keeps the device and the account the same, whenever there is a connection. */
 export class Sync {
@@ -84,6 +84,7 @@ export class Sync {
         if (!response.ok) return this.show('failed');
         const answer = await response.json() as SyncAnswer;
         if (store.accountID !== account) return;
+        store.isOwner = answer.isOwner;
         if (isReading) {
           held.push(...answer.changes);
           cursor = answer.cursor;

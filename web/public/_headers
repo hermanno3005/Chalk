@@ -6,6 +6,8 @@
 # Cloudflare is not to put its statistics script into the page, which the policy above blocks anyway.
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/join
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /exercise/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /assets/*

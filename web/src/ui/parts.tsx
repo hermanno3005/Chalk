@@ -53,10 +53,17 @@ export function GiantNumber({ number, onChange }: { number: TwoStageNumber; onCh
   const text = useRef<HTMLSpanElement>(null);
   const written = [number.numberText, number.unitText].filter(Boolean).join(' ');
   useLayoutEffect(() => {
-    const span = text.current!;
-    span.style.fontSize = '';
-    const scale = span.parentElement!.clientWidth / span.offsetWidth;
-    if (scale < 1) span.style.fontSize = `calc(92 * var(--pt) * ${Math.max(0.4, scale * 0.99)})`;
+    const span = text.current!, room = span.parentElement!;
+    const fit = () => {
+      span.style.fontSize = '';
+      const scale = room.clientWidth / span.offsetWidth;
+      if (scale < 1) span.style.fontSize = `calc(92 * var(--pt) * ${Math.max(0.4, scale * 0.99)})`;
+    };
+    fit();
+    // Its sheet isn't on the screen yet when it is first drawn, and a phone can be turned.
+    const watch = new ResizeObserver(fit);
+    watch.observe(room);
+    return () => watch.disconnect();
   }, [written]);
   return (
     <button

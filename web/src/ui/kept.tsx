@@ -13,7 +13,7 @@ import { restoreKept } from './restore';
 // What the account keeps besides the record. Unlike the record it is on the server alone, so these need a connection.
 
 /** What the server answers, once it has. Whatever changes it goes through `change`. */
-function useAnswer<T>(ask: () => Promise<T>) {
+export function useAnswer<T>(ask: () => Promise<T>) {
   const [answer, setAnswer] = useState<{ value: T } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ function useAnswer<T>(ask: () => Promise<T>) {
   };
   return { answer, problem, isBusy, change };
 }
-function Answered<T>({ title, answer, problem, children }: {
+export function Answered<T>({ title, answer, problem, children }: {
   title: string; answer: { value: T } | null; problem: string | null; children: (value: T) => ComponentChildren;
 }) {
   return (
@@ -40,7 +40,10 @@ function Answered<T>({ title, answer, problem, children }: {
     </Sheet>
   );
 }
-const lastUsed = (at: number | null) => (at === null ? 'not used yet' : `last used ${relativeDay(fromMillis(at))}`);
+export const lastUsed = (at: number | null) => (at === null ? 'not used yet' : `last used ${relativeDay(fromMillis(at))}`);
+
+export const copy = (text: string) => navigator.clipboard.writeText(text)
+  .then(() => toast('Copied'), () => inform("Can't copy", 'Select the link and copy it by hand.'));
 
 export function KeptBackupsSheet() {
   const { answer, problem } = useAnswer<KeptBackup[]>(keptBackups);
@@ -114,7 +117,6 @@ export function ReaderSheet() {
       label: 'Turn off', role: 'destructive', onPress: () => void change(async () => { await endReader(); setLink(null); return null; }),
     }],
   });
-  const copy = () => navigator.clipboard.writeText(link!).then(() => toast('Copied'), () => inform("Can't copy", 'Select the link and copy it by hand.'));
   return (
     <Answered title="Access for Claude" answer={answer} problem={problem}>
       {current => (
@@ -129,7 +131,7 @@ export function ReaderSheet() {
           {link && (
             <Section title="Your link, shown once">
               <p class="row link">{link}</p>
-              <button type="button" class="row action" onClick={() => void copy()}><Icon name="share" />Copy link</button>
+              <button type="button" class="row action" onClick={() => void copy(link)}><Icon name="copy" />Copy link</button>
             </Section>
           )}
           {current && (

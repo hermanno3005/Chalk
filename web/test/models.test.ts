@@ -525,9 +525,10 @@ describe('library', () => {
     const bench = createExercise(f.store, { name: 'Bench Press', kind: 'freeWeight', groupId: compound.id, gym: null, manufacturer: '' })!;
     const row = f.exercise('Row', 'freeWeight', compound.id), squat = f.exercise('Squat', 'freeWeight', legs.id);
     f.exercise('Curl');
+    const at = days(0);
     f.log(row, 8, 60, days(1));
-    f.log(bench, 8, 52.5);
-    f.goal(bench, { goalReps: 8, goalWeight: 105 });
+    f.log(bench, 8, 52.5, at);
+    f.goal(bench, { goalReps: 8, goalWeight: 105, goalSetAt: at });
     const { sections, resume, tiles } = library(f.store, 'strength');
     expect(sections.map(s => [s.title, s.tiles.map(t => t.exercise.name)])).toEqual(
       [['Compound', ['Bench Press', 'Row']], ['Legs', ['Squat']], ['Ungrouped', ['Curl']]]);

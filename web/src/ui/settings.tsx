@@ -5,11 +5,13 @@ import { plural } from '../domain/text';
 import { zonesFrom } from '../domain/zones';
 import { convert, convertConfirmation, isWritten, relabel, unitChangeText, type UnitChange } from '../models/record';
 import type { SyncState } from '../store/sync';
-import { signIn, signOut } from './account';
+import { deleteAccount, signIn, signOut } from './account';
 import { PickerRow, Section } from './form';
 import { Icon } from './icons';
-import { alert, cancelButton, DoneButton, inform, present, Sheet } from './overlay';
+import { alert, cancelButton, DoneButton, inform, present, Sheet, toast } from './overlay';
 import { DevicesSheet, KeptBackupsSheet, ReaderSheet } from './kept';
+import { PeopleSheet } from './people';
+import { PrivacySheet } from './privacy';
 import { pickBackup, saveBackup } from './restore';
 import { goHome } from './route';
 import { useStore, useSync } from './session';
@@ -53,7 +55,7 @@ export function SettingsSheet() {
               <span aria-hidden="true">Z{i + 2}</span>
               <span class="bound">
                 <input
-                  type="text" inputmode="numeric" pattern="[0-9]*" placeholder="from" value={bound} autocomplete="off"
+                  type="text" inputmode="numeric" pattern="[0-9]*" placeholder="–" value={bound} autocomplete="off"
                   aria-label={`Zone ${i + 2} from, in beats per minute`}
                   onInput={event => {
                     const typed = event.currentTarget.value.replace(/\D/g, '').slice(0, 3);
@@ -99,6 +101,19 @@ function AccountSection() {
     await store.reset(null);
     goHome();
   };
+  const askToDelete = () => alert({
+    title: 'Delete your account?', message: "Your record, its backups and your way in are deleted at once. This can't be undone.",
+    buttons: [cancelButton, { label: 'Delete', role: 'destructive', onPress: async () => {
+      try {
+        await deleteAccount();
+      } catch (error) {
+        return inform("Can't delete it", (error as Error).message);
+      }
+      await store.reset(null);
+      goHome();
+      toast('Account deleted');
+    } }],
+  });
   const askToLeave = () => alert({
     title: 'Sign out?',
     message: waiting
@@ -116,8 +131,11 @@ function AccountSection() {
         <button type="button" class="row action" disabled={isBusy} onClick={() => use(signIn)}><Icon name="person" />Sign in again</button>
       )}
       <OpensRow label="Devices" onOpen={() => present(<DevicesSheet />)} />
+      {store.isOwner && <OpensRow label="People" onOpen={() => present(<PeopleSheet />)} />}
       <OpensRow label="Access for Claude" onOpen={() => present(<ReaderSheet />)} />
+      <OpensRow label="Privacy" onOpen={() => present(<PrivacySheet />)} />
       <button type="button" class="row action" onClick={askToLeave}><Icon name="signOut" />Sign out</button>
+      {store.isOwner === false && <button type="button" class="row action destructive" onClick={askToDelete}><Icon name="trash" />Delete account…</button>}
     </Section>
   );
 }

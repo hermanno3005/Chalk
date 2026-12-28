@@ -615,6 +615,104 @@ try {
     await mine.close('Done');
   });
 
+  await test('someone is invited, has a record of their own, comes back by a new link, and leaves', async () => {
+    const { page, button } = mine;
+    const invite = async () => {
+      const link = await page.locator('.row.link').innerText();
+      await button('Copy message').click();
+      const message = await page.evaluate(() => navigator.clipboard.readText());
+      assert(message.includes(link) && message.includes('once, within 7 days'));
+      return link;
+    };
+    await mine.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await mine.overflow('Settings…');
+    assert.equal(await button('Delete account…').count(), 0);
+    await button('People').click();
+    await button('Invite someone…').click();
+    await mine.shot('invite-name');
+    await page.keyboard.type('Dana');
+    await page.keyboard.press('Enter');
+    await seen(button(/^Dana\s*invited until/));
+    const link = await invite();
+    await mine.shot('people');
+
+    // Whoever is signed in isn't thrown out by a link meant for someone else.
+    const second = await use({}, await mine.passkeys());
+    await second.button('Sign in with a passkey').click();
+    await seen(second.button('Log again'));
+    await second.page.goto(link);
+    await seen(second.page.getByText('This device holds another record'));
+    await second.shot('join-elsewhere');
+    await second.button('Open Chalk').click();
+    await seen(second.button('Log again'));
+
+    const dana = await use();
+    await dana.page.goto(link);
+    await seen(dana.page.getByRole('heading', { name: 'Welcome, Dana' }));
+    await dana.shot('join');
+    await dana.button('Privacy').click();
+    await dana.shot('privacy');
+    await dana.close('Done');
+    await dana.button('Create a passkey').click();
+    await seen(dana.page.getByRole('heading', { name: 'Pick your units' }));
+    assert.equal(dana.page.url(), `${server.origin}/`);
+    await dana.button('Continue').click();
+    await dana.button('Add your first exercise').click();
+    await dana.page.keyboard.type('Danas Press');
+    await dana.close('Add');
+    await seen(dana.button(/^Danas Press, Nothing logged yet/));
+    assert.equal(await dana.button(/^Bench Press, /).count(), 0);
+    await dana.synced();
+    await dana.overflow('Settings…');
+    assert.equal(await dana.button('People').count(), 0);
+    await dana.button('Delete account…').scrollIntoViewIfNeeded();
+    await dana.shot('settings-invited');
+    await dana.close('Done');
+    // The old link again only leads into Chalk.
+    await dana.page.goto(link);
+    await seen(dana.button(/^Danas Press, /));
+    const late = await use();
+    await late.page.goto(link);
+    await seen(late.page.getByText('This link has been used or has run out. Ask for a new one.'));
+    await late.shot('join-over');
+
+    // A lost passkey: a new link into the same record.
+    await mine.close('Done');
+    await button('People').click();
+    await button(/^Dana\s*last used today/).click();
+    await mine.shot('person');
+    await button('Make a new link', mine.alert()).click();
+    await seen(page.getByText('Link for Dana, shown once'));
+    await late.page.goto(await invite());
+    await late.button('Create a passkey').click();
+    await seen(late.button(/^Danas Press, /));
+
+    await dana.overflow('Settings…');
+    await dana.button('Delete account…').click();
+    await dana.shot('delete-account');
+    await dana.button('Delete', dana.alert()).click();
+    await seen(dana.button('Sign in with a passkey'));
+    await late.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await seen(late.page.locator('.signed-out'));
+    await mine.close('Done');
+    await button('People').click();
+    await seen(button('Invite someone…'));
+    assert.equal(await button(/^Dana/).count(), 0);
+
+    // An invite is taken back.
+    await button('Invite someone…').click();
+    await page.keyboard.type('Kim');
+    await button('Make a link', mine.alert()).click();
+    await button(/^Kim\s*invited until/).click();
+    await button('Remove…', mine.alert()).click();
+    await button('Remove', mine.alert()).click();
+    await gone(button(/^Kim/));
+    await gone(page.locator('.row.link'));
+    await mine.close('Done');
+    await mine.close('Done');
+    await seen(button('Log again'));
+  });
+
   // The files are the server's own, so only the usual way of running it can change one.
   if (!process.env.BUNDLED) await test('a newer version is taken on coming back, but not over a sheet', async () => {
     const { page, button } = mine, file = 'dist/sw.js', kept = readFileSync(file);
@@ -711,7 +809,7 @@ try {
   });
 
   await test('nothing went wrong on the way', async () => {
-    const expected = /401|403|ERR_INTERNET_DISCONNECTED|Failed to load resource/;
+    const expected = /401|403|410|ERR_INTERNET_DISCONNECTED|Failed to load resource/;
     assert.deepEqual(open.flatMap(d => d.problems).filter(p => !expected.test(p)), []);
   });
 } catch (error) {
