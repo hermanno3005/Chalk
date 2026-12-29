@@ -11,6 +11,7 @@ import { NameField, PickerRow, Section, Segmented } from './form';
 import { Icon } from './icons';
 import { alert, BarButton, cancelButton, CancelButton, DoneButton, present, Sheet, useDismiss } from './overlay';
 import { useStore } from './session';
+import { pointOf } from './turn';
 
 export const createSheet = (half: Half, name = '') =>
   present(half === 'endurance' ? <CreateErgSheet name={name} /> : <CreateExerciseSheet name={name} />);
@@ -159,11 +160,11 @@ export function EditGroupsSheet() {
                 }}
                 onPointerDown={event => {
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  setDrag({ from: i, to: i, y: event.clientY, by: 0, height: event.currentTarget.parentElement!.offsetHeight });
+                  setDrag({ from: i, to: i, y: pointOf(event).y, by: 0, height: event.currentTarget.parentElement!.offsetHeight });
                 }}
                 onPointerMove={event => {
                   if (!drag) return;
-                  const by = event.clientY - drag.y;
+                  const by = pointOf(event).y - drag.y;
                   const to = Math.min(groups.length - 1, Math.max(0, drag.from + Math.round(by / drag.height)));
                   setDrag({ ...drag, by, to });
                 }}

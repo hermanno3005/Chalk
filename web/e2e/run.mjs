@@ -767,6 +767,44 @@ try {
     assert.equal(new URL(page.url()).pathname, '/');
   });
 
+  await test('a phone on its side keeps the page upright', async () => {
+    const { page, button } = mine, upright = page.viewportSize(), { width, height } = upright;
+    const things = {
+      library: button('Log again'), menu: page.getByRole('menuitem', { name: 'Settings…' }), sheet: button('Done'),
+    };
+    // Lying with its top to the left, what was at the top is at the left, as far in as before.
+    const staysPut = async thing => {
+      await page.waitForTimeout(250);
+      const before = await thing.boundingBox();
+      await page.setViewportSize({ width: height, height: width });
+      await page.locator('[data-turned=left]').waitFor({ state: 'attached' });
+      await page.waitForTimeout(50);
+      const { x, y, ...size } = await thing.boundingBox();
+      const now = { x: width - y - size.height, y: x, width: size.height, height: size.width };
+      for (const side in now) assert.ok(Math.abs(now[side] - before[side]) < 1, `${side} ${now[side]}, not ${before[side]}`);
+    };
+    const standUp = async () => {
+      await page.setViewportSize(upright);
+      await page.locator('html:not([data-turned])').waitFor({ state: 'attached' });
+    };
+    await staysPut(things.library);
+    await button('More').first().click();
+    await page.waitForTimeout(250);
+    const lying = await things.menu.boundingBox();
+    await standUp();
+    await page.waitForTimeout(50);
+    const standing = await things.menu.boundingBox();
+    assert.ok(Math.abs(width - lying.y - lying.height - standing.x) < 1, 'an open menu stays by its button');
+    await staysPut(things.menu);
+    await things.menu.click();
+    await seen(things.sheet);
+    await standUp();
+    await staysPut(things.sheet);
+    await things.sheet.click();
+    await gone(things.sheet);
+    await standUp();
+  });
+
   await test('dark, and on a computer', async () => {
     const { page, button } = mine;
     await page.emulateMedia({ colorScheme: 'dark' });

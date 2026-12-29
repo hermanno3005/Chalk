@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { boxOf, pointOf } from './turn';
 
 const hold = 350;
 
@@ -12,12 +13,12 @@ export function useDragToGroup(onDrop: (exerciseID: string, groupID: string | nu
 
   const start = (event: PointerEvent, exerciseID: string) => {
     if (event.button !== 0 || (event.target as Element).closest('select')) return;
-    const tile = event.currentTarget as HTMLElement, { pointerId, pointerType, clientX: fromX, clientY: fromY } = event;
+    const tile = event.currentTarget as HTMLElement, { pointerId, pointerType } = event, from = pointOf(event);
     const scroller = tile.closest<HTMLElement>('.library-scroll')!;
-    let ghost: HTMLElement | null = null, over: string | null = null, y = fromY, frame = 0;
+    let ghost: HTMLElement | null = null, over: string | null = null, y = from.y, frame = 0;
 
     const pickUp = () => {
-      const box = tile.getBoundingClientRect();
+      const box = boxOf(tile);
       ghost = tile.cloneNode(true) as HTMLElement;
       ghost.classList.add('in-hand');
       Object.assign(ghost.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
@@ -27,7 +28,7 @@ export function useDragToGroup(onDrop: (exerciseID: string, groupID: string | nu
     };
     /** Near an edge the library moves along. */
     const scroll = () => {
-      const { top, bottom } = scroller.getBoundingClientRect(), edge = 90;
+      const { top, bottom } = boxOf(scroller), edge = 90;
       if (y < top + edge) scroller.scrollTop -= (top + edge - y) / 8;
       if (y > bottom - edge) scroller.scrollTop += (y - bottom + edge) / 8;
       frame = requestAnimationFrame(scroll);
@@ -35,8 +36,8 @@ export function useDragToGroup(onDrop: (exerciseID: string, groupID: string | nu
     const timer = pointerType === 'mouse' ? undefined : setTimeout(pickUp, hold);
     const move = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return;
-      const [dx, dy] = [event.clientX - fromX, event.clientY - fromY];
-      y = event.clientY;
+      const at = pointOf(event), [dx, dy] = [at.x - from.x, at.y - from.y];
+      y = at.y;
       if (!ghost) {
         if (Math.hypot(dx, dy) < 6) return;
         if (pointerType !== 'mouse') return stop.current();
