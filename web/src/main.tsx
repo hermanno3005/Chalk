@@ -6,8 +6,10 @@ import { Sync } from './store/sync';
 import './styles.css';
 import { App, Broken } from './ui/app';
 import { open } from './ui/session';
+import { stayUpright } from './ui/turn';
 import { keepUpToDate } from './update';
 
+stayUpright();
 const root = document.getElementById('app')!;
 let settled = async () => {};
 try {

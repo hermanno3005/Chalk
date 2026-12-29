@@ -2,6 +2,7 @@ import { createContext, type ComponentChildren, type TargetedEvent, type VNode }
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from './icons';
 import { useRerender } from './session';
+import { boxOf, onScreen, onTurn, pageSize, pointOf } from './turn';
 
 // Everything over the page is a modal `<dialog>`: the browser stacks them, keeps the focus in
 // the top one and gives it back afterwards.
@@ -128,7 +129,7 @@ function useDragDown(card: { current: HTMLElement | null }, onPulled: () => void
   const from = useRef<number | null>(null);
   const end = (event: PointerEvent) => {
     if (from.current === null) return;
-    const pulled = event.clientY - from.current;
+    const pulled = pointOf(event).y - from.current;
     from.current = null;
     if (!card.current) return;
     card.current.style.transition = calm() ? '' : 'transform .15s ease-out';
@@ -138,13 +139,13 @@ function useDragDown(card: { current: HTMLElement | null }, onPulled: () => void
   return {
     onPointerDown: (event: PointerEvent) => {
       if ((event.target as Element).closest('button')) return;
-      from.current = event.clientY;
+      from.current = pointOf(event).y;
       (event.currentTarget as Element).setPointerCapture(event.pointerId);
     },
     onPointerMove: (event: PointerEvent) => {
       if (from.current === null || !card.current) return;
       card.current.style.transition = 'none';
-      card.current.style.transform = `translateY(${Math.max(0, event.clientY - from.current)}px)`;
+      card.current.style.transform = `translateY(${Math.max(0, pointOf(event).y - from.current)}px)`;
     },
     onPointerUp: end, onPointerCancel: end,
   };
@@ -228,7 +229,7 @@ export interface MenuSection { title?: string; items: MenuItem[] }
 
 /** Opens a menu at the button that was pressed. */
 export function openMenu(event: { currentTarget: EventTarget | null }, label: string, sections: MenuSection[]) {
-  const anchor = (event.currentTarget as Element).getBoundingClientRect();
+  const anchor = boxOf(event.currentTarget as Element);
   present(<Menu anchor={anchor} label={label} sections={sections} />);
 }
 function Menu({ anchor, label, sections }: { anchor: DOMRect; label: string; sections: MenuSection[] }) {
@@ -242,18 +243,27 @@ function Menu({ anchor, label, sections }: { anchor: DOMRect; label: string; sec
     then?.();
   };
   const { dialog, isOpen, events } = useModal(close);
-  useLayoutEffect(() => {
-    const menu = dialog.current!;
+  const place = () => {
+    const menu = dialog.current!, page = pageSize();
     menu.style.maxHeight = '';
     const { offsetWidth: width, offsetHeight: height } = menu, edge = 8;
-    const left = anchor.left + anchor.width / 2 > innerWidth / 2 ? anchor.right - width : anchor.left;
-    const below = innerHeight - anchor.bottom - 2 * edge, above = anchor.top - 2 * edge;
+    const left = anchor.left + anchor.width / 2 > page.width / 2 ? anchor.right - width : anchor.left;
+    const below = page.height - anchor.bottom - 2 * edge, above = anchor.top - 2 * edge;
     const isBelow = height <= below || below >= above;
     menu.style.maxHeight = `${isBelow ? below : above}px`;
-    menu.style.left = `${Math.min(Math.max(edge, left), innerWidth - width - edge)}px`;
-    menu.style.top = `${isBelow ? anchor.bottom + edge : anchor.top - edge - Math.min(height, above)}px`;
-    menu.style.transformOrigin = `${left < anchor.left ? '100%' : '0'} ${isBelow ? '0' : '100%'}`;
-    menu.querySelector<HTMLElement>('[role^=menuitem]')?.focus();
+    // The corner by the button, which it unfolds from and is turned about.
+    const corner = { x: left < anchor.left ? width : 0, y: isBelow ? 0 : Math.min(height, above) };
+    const { x, y } = onScreen({
+      x: Math.min(Math.max(edge, left), page.width - width - edge) + corner.x, y: isBelow ? anchor.bottom + edge : anchor.top - edge,
+    });
+    menu.style.left = `${x - corner.x}px`;
+    menu.style.top = `${y - corner.y}px`;
+    menu.style.transformOrigin = `${corner.x}px ${corner.y}px`;
+  };
+  useLayoutEffect(() => {
+    place();
+    dialog.current!.querySelector<HTMLElement>('[role^=menuitem]')?.focus();
+    return onTurn(place);
   }, [inside]);
   const move = (event: KeyboardEvent) => {
     events.onKeyDown(event);

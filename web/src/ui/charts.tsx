@@ -5,6 +5,7 @@ import type { ErgUnit } from '../domain/rows';
 import { hardnessSign, step } from '../domain/units';
 import { nearest } from '../models/erg-reading';
 import { axisEnd, type ZonePoint } from '../domain/zone-line';
+import { boxOf, pointOf } from './turn';
 
 const axisHeight = 20;
 interface Point { x: number; y: number }
@@ -39,7 +40,7 @@ function Chart({ label, spokenValue, domain, padding, ticks, best, ghost = [], i
     y: ((high + air - y) / (high - low + 2 * air)) * plot,
   });
   const scrub = (event: PointerEvent) => {
-    const x = event.clientX - left.current - padding[0];
+    const x = pointOf(event).x - left.current - padding[0];
     onScrub(domain[0] + (x / across) * (domain[1] - domain[0]));
   };
   const dot = best.find(p => p.x === selected);
@@ -50,7 +51,7 @@ function Chart({ label, spokenValue, domain, padding, ticks, best, ghost = [], i
       aria-valuemin={domain[0]} aria-valuemax={domain[1]} aria-valuenow={selected}
       onPointerDown={event => {
         event.currentTarget.setPointerCapture(event.pointerId);
-        left.current = event.currentTarget.getBoundingClientRect().left;
+        left.current = boxOf(event.currentTarget).left;
         scrub(event);
       }}
       onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event); }}
